@@ -54,34 +54,73 @@ test('wrong-note-simplified passes', { timeout: TIMEOUT }, async () => {
   assert.equal(r.lines.at(-1), '1 entries, 0 errors');
 });
 
+// Every directory under test/fixtures/invalid/ needs a pattern for the reason it must fail with.
+// null marks the one fixture that must pass (see its own test above).
+const EXPECTED = {
+  'attribution-comment-missing': /normalized\.ly: missing comment line "% Erfundenes Beispiel für die Tests"/,
+  'bad-epoch-value': /entry\.yaml \/epoch must be equal to one of the allowed values/,
+  'bad-folder-name': /folder name "Beispiel_Klavier-t5" \(slug\) must match/,
+  'bar-count': /bar count 2 does not match bars 5-7 \(3\)/,
+  barcheck: /original\.ly: line 5: bar check failed/,
+  'bars-reversed': /bars\.to \(4\) must be >= bars\.from \(5\)/,
+  'bars-too-long': /bars span too long: 5-9/,
+  'composer-spelling-differs': /composer "W\. A\. Mozart" differs from "Wolfgang Amadeus Mozart"/,
+  'epoch-folder-mismatch': /epoch "klassik" does not match folder "barock"/,
+  'extra-file': /unexpected: notes\.txt/,
+  'figuredbass-no-figuremode': /normalized\.ly: figuredBass must start with \\figuremode/,
+  'incomplete-bar': /not a whole number of bars \(7\/4 whole notes in 4\/4 time\)/,
+  'licence-comment-differs': /original\.ly: missing comment line "% Lizenz: cc-by-sa-4\.0"/,
+  'licence-imslp-without-file': /source\.imslp needs source\.imslp_file/,
+  'licence-missing': /missing required field "license"/,
+  'licence-nc-nd-not-nc': /cc-by-nc-nd-4\.0 is non-commercial: license must contain -nc-, found cc-by-sa-4\.0/,
+  'licence-no-derivatives': /cc-by-nc-nd-3\.0 needs the owner's decision/,
+  'licence-noncommercial-dropped': /cc-by-nc-4\.0 is non-commercial: license must contain -nc-, found cc-by-4\.0/,
+  'licence-sharealike-mismatch': /cc-by-sa-4\.0 is share-alike: license must be cc-by-sa-4\.0, found cc-by-4\.0/,
+  'licence-unknown': /source licence unknown needs the owner's decision/,
+  'license-decision-blank': /\/license_decision must match pattern/,
+  'missing-field': /missing required field "analysis"/,
+  'missing-file': /missing file original\.ly/,
+  'numerals-no-lyricmode': /normalized\.ly: numerals must start with \\lyricmode/,
+  'octave-shift-one-note': /lower, event 1: expected g,, half, found g, half/,
+  'partial-not-after-time': /pedal: \\partial must follow \\time directly/,
+  'schema-comment-missing': /first line of entry\.yaml must be "# yaml-language-server/,
+  'schema-comment-wrong-path': /first line of entry\.yaml must be "# yaml-language-server/,
+  'slug-bar-mismatch': /slug "beispiel-klavier-t5" must end in -t7/,
+  syntax: /original\.ly: line 5: this \{ is never closed/,
+  'unknown-key': /unknown key "tempo"/,
+  'upbeat-missing': /upbeat declared in entry\.yaml, but upper has 0 \\partial/,
+  'upbeat-undeclared': /upper has a \\partial, but entry\.yaml declares no upbeat/,
+  'wrong-normalized-key': /normalized\.ly: upper must use \\key c \\major/,
+  'wrong-note': /upper, event 1: expected c' half, found d' half/,
+  'wrong-note-simplified': null,
+  'wrong-original-key': /original\.ly: upper must use \\key a \\minor/,
+  'wrong-spelling': /upper, event 2: expected h half, found ces' half/,
+  'yaml-syntax': /entry\.yaml is not valid YAML/,
+};
+const ENTRY_COUNT = { 'composer-spelling-differs': 2 };
+
+test('every invalid fixture has an expected reason', async () => {
+  const names = (await readdir(join(fixtures, 'invalid'), { withFileTypes: true })).filter((d) => d.isDirectory()).map((d) => d.name);
+  const missing = names.filter((n) => !Object.hasOwn(EXPECTED, n));
+  assert.deepEqual(missing, [], `add these fixtures to EXPECTED: ${missing.join(', ')}`);
+  const stale = Object.keys(EXPECTED).filter((n) => !names.includes(n));
+  assert.deepEqual(stale, [], `EXPECTED names a fixture that does not exist: ${stale.join(', ')}`);
+});
+
 test('invalid fixtures fail', { concurrency: true, timeout: TIMEOUT * 2 }, async (t) => {
   const names = (await readdir(join(fixtures, 'invalid'), { withFileTypes: true }))
-    .filter((d) => d.isDirectory() && d.name !== 'wrong-note-simplified')
+    .filter((d) => d.isDirectory() && EXPECTED[d.name])
     .map((d) => d.name);
-  const extra = {
-    'wrong-normalized-key': '\\key c \\major',
-    'wrong-original-key': '\\key a \\minor',
-    'licence-sharealike-mismatch': 'cc-by-sa-4.0',
-    'licence-noncommercial-dropped': 'nc',
-    'licence-no-derivatives': 'license_decision',
-    'licence-unknown': 'license_decision',
-    'licence-imslp-without-file': 'imslp_file',
-    'licence-missing': 'license',
-    'attribution-comment-missing': 'normalized.ly',
-    'licence-comment-differs': 'Lizenz',
-  };
   await Promise.all(
     names.map((name) =>
       t.test(name, { timeout: TIMEOUT }, async () => {
         const dir = join(fixtures, 'invalid', name);
-        const [entry] = loadEntries(dir);
+        const entries = loadEntries(dir);
         const r = await run(dir);
         assert.equal(r.code, 1, r.stdout + r.stderr);
-        assert.ok(r.stdout.includes(entry.dir), `stdout lacks ${entry.dir}:\n${r.stdout}`);
-        assert.match(r.lines.at(-1), /^1 entries, [1-9]\d* errors$/);
-        if (extra[name]) assert.ok(r.stdout.includes(extra[name]), r.stdout);
-        if (name === 'attribution-comment-missing') assert.ok(r.stdout.includes('Erfundenes Beispiel für die Tests'), r.stdout);
-        if (name === 'licence-comment-differs') assert.ok(r.stdout.includes('original.ly'), r.stdout);
+        assert.match(r.stdout, EXPECTED[name]);
+        assert.ok(r.stdout.includes(entries[0].dir), `stdout lacks ${entries[0].dir}:\n${r.stdout}`);
+        assert.match(r.lines.at(-1), new RegExp(`^${ENTRY_COUNT[name] ?? 1} entries, [1-9]\\d* errors$`));
       }),
     ),
   );

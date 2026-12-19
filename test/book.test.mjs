@@ -79,6 +79,23 @@ test('fixture book builds', { timeout: TIMEOUT }, async () => {
   assert.equal(latin1(r.pdf.slice(0, 4)), '%PDF');
   assert.ok(latin1(r.pdf).includes('/Outlines'));
   assert.ok(pageCount(r.pdf) >= 7, `pages: ${pageCount(r.pdf)}`);
+
+  // Each entry's attribution sits in that entry's own book part, and the index points to its own label.
+  const entries = loadEntries(valid);
+  const main = files[0].content;
+  const parts = main.split(/^\\bookpart \{/m);
+  entries.forEach((e, i) => {
+    const label = `kdzentry${i + 1}`;
+    const own = parts.filter((p) => p.includes(`\\label #'${label} `));
+    assert.equal(own.length, 1, `label ${label} must be in exactly one book part`);
+    assert.ok(own[0].includes(e.meta.attribution.replace(/"/g, '\\"')), `attribution of ${e.dir} not in its part`);
+    for (const other of entries.filter((x) => x !== e)) {
+      assert.ok(!own[0].includes(other.meta.attribution), `part of ${e.dir} holds the attribution of ${other.dir}`);
+    }
+    const indexLines = main.split('\n').filter((l) => l.includes(`\\page-ref #'${label} `));
+    assert.ok(indexLines.length >= e.meta.types.length, `index lacks references to ${label}`);
+    assert.ok(indexLines.every((l) => l.includes(e.meta.piece.replace(/"/g, '\\"'))), `index line of ${label} names another entry`);
+  });
 });
 
 test(
