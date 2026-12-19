@@ -1,0 +1,125 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { checkSource } from '../scripts/lib/lysource.mjs';
+import { LILYPOND_VERSION } from '../scripts/lib/lilyversion.mjs';
+
+const MOZ = 'test/fixtures/valid/entries/klassik/mozart/beispiel-klavier-t5/';
+const FRA = 'test/fixtures/valid/entries/romantik/franck/beispiel-orgel-t12/';
+const read = (p) => readFileSync(p, 'utf8');
+
+const normalized = read(MOZ + 'normalized.ly');
+const original = read(MOZ + 'original.ly');
+
+const hasError = (res, word) => res.errors.some((e) => e.includes(word));
+
+test('mozart normalized is valid', () => {
+  const r = checkSource(normalized, 'normalized', 'es-dur');
+  assert.deepEqual(r.errors, []);
+  assert.deepEqual(r.variables, ['upper', 'lower', 'figuredBass', 'numerals']);
+});
+
+test('mozart original is valid', () => {
+  const r = checkSource(original, 'original', 'es-dur');
+  assert.deepEqual(r.errors, []);
+  assert.deepEqual(r.variables, ['upper', 'lower']);
+});
+
+test('franck normalized is valid', () => {
+  const r = checkSource(read(FRA + 'normalized.ly'), 'normalized', 'a-moll');
+  assert.deepEqual(r.errors, []);
+  assert.ok(r.variables.includes('pedal') && r.variables.includes('figuredBass'));
+});
+
+test('franck original is valid', () => {
+  const r = checkSource(read(FRA + 'original.ly'), 'original', 'a-moll');
+  assert.deepEqual(r.errors, []);
+  assert.ok(r.variables.includes('pedal'));
+});
+
+test('comments are stripped', () => {
+  const text = `% a comment\n${normalized}\n%{ block\n\\score { }\n%}\n`;
+  assert.deepEqual(checkSource(text, 'normalized', 'es-dur').errors, []);
+});
+
+test('wrong version', () => {
+  const text = normalized.replace(`\\version "${LILYPOND_VERSION}"`, '\\version "2.24.0"');
+  assert.ok(hasError(checkSource(text, 'normalized', 'es-dur'), 'version'));
+});
+
+test('second line is not language deutsch', () => {
+  const text = normalized.replace('\\language "deutsch"', '\\language "english"');
+  assert.ok(hasError(checkSource(text, 'normalized', 'es-dur'), 'language'));
+});
+
+test('extra language statement', () => {
+  const text = normalized + '\\language "english"\n';
+  assert.ok(hasError(checkSource(text, 'normalized', 'es-dur'), 'language'));
+});
+
+for (const word of ['score', 'book', 'bookpart', 'paper', 'layout', 'header', 'include']) {
+  test(`forbidden \\${word}`, () => {
+    const text = normalized + `\\${word} { }\n`;
+    const r = checkSource(text, 'normalized', 'es-dur');
+    assert.ok(hasError(r, `\\${word}`));
+    if (word === 'bookpart') {
+      assert.ok(!r.errors.some((e) => /\\book(?!part)/.test(e)));
+    }
+  });
+}
+
+test('missing lower', () => {
+  const text = normalized.replace(/^lower =.*\n/m, '');
+  assert.ok(hasError(checkSource(text, 'normalized', 'es-dur'), 'lower'));
+});
+
+test('normalized without figuredBass', () => {
+  const text = normalized.replace(/^figuredBass =.*\n/m, '');
+  assert.ok(hasError(checkSource(text, 'normalized', 'es-dur'), 'figuredBass'));
+});
+
+test('original with figuredBass', () => {
+  const text = original + 'figuredBass = \\figuremode { s1 }\n';
+  assert.ok(hasError(checkSource(text, 'original', 'es-dur'), 'figuredBass'));
+});
+
+test('original with numerals', () => {
+  const text = original + 'numerals = \\lyricmode { I1 }\n';
+  assert.ok(hasError(checkSource(text, 'original', 'es-dur'), 'numerals'));
+});
+
+test('unknown top-level variable', () => {
+  const text = normalized + "melody = { c'1 }\n";
+  assert.ok(hasError(checkSource(text, 'normalized', 'es-dur'), 'melody'));
+});
+
+test('duplicate variable', () => {
+  const text = normalized + "upper = { \\clef treble \\key c \\major \\time 4/4 c'1 }\n";
+  assert.ok(hasError(checkSource(text, 'normalized', 'es-dur'), 'upper'));
+});
+
+test('normalized key must be C major for an es-dur entry', () => {
+  const text = normalized.replace('upper = { \\clef treble \\key c \\major', 'upper = { \\clef treble \\key es \\major');
+  assert.ok(hasError(checkSource(text, 'normalized', 'es-dur'), '\\key c \\major'));
+});
+
+test('original key must match the original key', () => {
+  const text = read(FRA + 'original.ly').replace(/(lower = \{ \\clef bass )\\key a \\minor/, '$1\\key a \\major');
+  assert.ok(hasError(checkSource(text, 'original', 'a-moll'), '\\key a \\minor'));
+});
+
+test('wrong order of clef, key, time', () => {
+  const text = normalized.replace('\\clef treble \\key c \\major \\time 4/4', '\\key c \\major \\clef treble \\time 4/4');
+  assert.ok(hasError(checkSource(text, 'normalized', 'es-dur'), 'order'));
+});
+
+test('two time statements', () => {
+  const text = normalized.replace('upper = { \\clef treble \\key c \\major \\time 4/4', 'upper = { \\clef treble \\key c \\major \\time 4/4 \\time 3/4');
+  assert.ok(hasError(checkSource(text, 'normalized', 'es-dur'), '\\time'));
+});
+
+test('pedal without time', () => {
+  const text = read(FRA + 'normalized.ly').replace(/(pedal = \{ \\clef bass \\key a \\minor )\\time 3\/4 /, '$1');
+  const r = checkSource(text, 'normalized', 'a-moll');
+  assert.ok(r.errors.some((e) => e.includes('pedal') && e.includes('\\time')));
+});
