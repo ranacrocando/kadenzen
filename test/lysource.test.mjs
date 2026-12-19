@@ -123,3 +123,57 @@ test('pedal without time', () => {
   const r = checkSource(text, 'normalized', 'a-moll');
   assert.ok(r.errors.some((e) => e.includes('pedal') && e.includes('\\time')));
 });
+
+test('an indented assignment is an error that names the line', () => {
+  const text = read(FRA + 'normalized.ly').replace(/^pedal =/m, ' pedal =');
+  const r = checkSource(text, 'normalized', 'a-moll');
+  assert.ok(r.errors.some((e) => /line 5\b/.test(e)), JSON.stringify(r.errors));
+  assert.ok(!r.variables.includes('pedal'));
+});
+
+test('stray music at top level is an error that names the line', () => {
+  const r = checkSource(normalized + "c'4\n", 'normalized', 'es-dur');
+  const line = normalized.split('\n').length; // the stray line follows the file's last line
+  assert.ok(r.errors.some((e) => new RegExp(`line ${line}\\b`).test(e)), JSON.stringify(r.errors));
+});
+
+test('content after a closing brace on the same line is an error', () => {
+  const r = checkSource(normalized.replace(/^lower = (.*)\}/m, "lower = $1} c'4"), 'normalized', 'es-dur');
+  assert.ok(r.errors.some((e) => /line \d+/.test(e)), JSON.stringify(r.errors));
+});
+
+test('multi-line assignments, <<  >> and braces in strings are fine', () => {
+  const text = [
+    '\\version "2.26.0"',
+    '\\language "deutsch"',
+    'upper = {',
+    '  \\clef treble \\key c \\major \\time 4/4',
+    '  << { c\'1 } \\\\ { e\'1 } >>',
+    '}',
+    'lower =',
+    '{ \\clef bass \\key c \\major \\time 4/4 c1 }',
+    'figuredBass =',
+    '\\figuremode',
+    '{ s1 }',
+    '',
+  ].join('\n');
+  assert.deepEqual(checkSource(text, 'normalized', 'c-dur').errors, []);
+});
+
+test('the four valid fixture files have no top-level errors', () => {
+  for (const [dir, key] of [[MOZ, 'es-dur'], [FRA, 'a-moll']]) {
+    for (const kind of ['normalized', 'original']) {
+      assert.deepEqual(checkSource(read(dir + kind + '.ly'), kind, key).errors, [], dir + kind);
+    }
+  }
+});
+
+test('an unclosed brace is an error that names the line where it was opened', () => {
+  const r = checkSource(normalized.replace(/^(lower = .*) \}$/m, '$1'), 'normalized', 'es-dur');
+  assert.ok(r.errors.some((e) => /^line 4: this \{ is never closed/.test(e)), JSON.stringify(r.errors));
+});
+
+test('a closing brace without an opening one is an error', () => {
+  const r = checkSource(normalized + '}\n', 'normalized', 'es-dur');
+  assert.ok(r.errors.some((e) => /without a matching/.test(e)), JSON.stringify(r.errors));
+});

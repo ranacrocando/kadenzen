@@ -1,9 +1,12 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
+import { mkdtempSync, cpSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { loadEntries } from '../scripts/lib/entries.mjs';
 import { disposeEngine } from '../scripts/lib/engine.mjs';
-import { parseDump, checkBars, compareNotes, checkEntryMusic } from '../scripts/lib/compare.mjs';
+import { parseDump, checkBars, compareNotes, checkEntryMusic, checkEntryTexts } from '../scripts/lib/compare.mjs';
 
 after(() => disposeEngine());
 
@@ -11,38 +14,51 @@ const root = (name) => fileURLToPath(new URL(`./fixtures/${name}`, import.meta.u
 
 // --- parseDump ---
 
-test('parseDump reads lengths, times, partials, notes and rests', () => {
+test('parseDump reads lengths, times, partials and the tree', () => {
   const log = [
     'noise line',
     'KDZ|upper|length|3/2',
     'KDZ|upper|time|3|4',
     'KDZ|upper|partial|1/4',
-    'KDZ|upper|note|2|0|1|2|0',
-    'KDZ|upper|rest|2|1',
-    'KDZ|upper|note|6|-1/2|0|3|0',
+    'KDZ|upper|open|SequentialMusic|',
+    'KDZ|upper|open|NoteEvent|pitch=2:0:1 dur=2:0:1/1',
+    'KDZ|upper|close',
+    'KDZ|upper|open|RestEvent|dur=2:1:1/1',
+    'KDZ|upper|close',
+    'KDZ|upper|open|NoteEvent|pitch=6:-1/2:0 dur=3:0:2/3',
+    'KDZ|upper|close',
+    'KDZ|upper|close',
   ].join('\n');
   const d = parseDump(log);
   assert.deepEqual(Object.keys(d), ['upper']);
   assert.equal(d.upper.length, '3/2');
   assert.deepEqual(d.upper.times, ['3/4']);
   assert.deepEqual(d.upper.partials, ['1/4']);
-  assert.equal(d.upper.events.length, 3);
-  assert.deepEqual(d.upper.events[0], { kind: 'note', step: 2, alteration: '0', octave: 1, log: 2, dots: 0 });
-  assert.deepEqual(d.upper.events[1], { kind: 'rest', log: 2, dots: 1 });
-  assert.equal(d.upper.events[2].alteration, '-1/2');
+  assert.equal(d.upper.balanced, true);
+  const root = d.upper.tree;
+  assert.equal(root.name, 'SequentialMusic');
+  assert.equal(root.children.length, 3);
+  assert.deepEqual(root.children[0].attrs, {
+    pitch: { step: 2, alteration: '0', octave: 1 },
+    other: { dur: '2:0:1/1' },
+  });
+  assert.deepEqual(root.children[1].attrs, { other: { dur: '2:1:1/1' } });
+  assert.equal(root.children[2].attrs.pitch.alteration, '-1/2');
+  assert.equal(root.children[2].attrs.other.dur, '3:0:2/3');
 });
 
-test('parseDump sorts chord notes ascending', () => {
+test('parseDump nests children and reports an unbalanced tree', () => {
   const log = [
     'KDZ|upper|length|1/2',
-    'KDZ|upper|chord|3',
-    'KDZ|upper|note|4|0|1|1|0',
-    'KDZ|upper|note|0|0|1|1|0',
-    'KDZ|upper|note|2|0|0|1|0',
-    'KDZ|upper|note|1|0|1|1|0',
+    'KDZ|upper|open|EventChord|',
+    'KDZ|upper|open|NoteEvent|pitch=4:0:1 dur=1:0:1/1',
+    'KDZ|upper|close',
+    'KDZ|upper|open|NoteEvent|pitch=0:0:1 dur=1:0:1/1',
+    'KDZ|upper|close',
   ].join('\n');
-  const { events } = parseDump(log).upper;
-  assert.deepEqual(events.map((e) => [e.octave, e.step]), [[0, 2], [1, 0], [1, 4], [1, 1]]);
+  const d = parseDump(log).upper;
+  assert.equal(d.tree.children.length, 2);
+  assert.equal(d.balanced, false);
 });
 
 // --- checkBars ---
@@ -98,49 +114,82 @@ test('checkBars reports upbeat declared but missing, and undeclared but present'
 
 // --- compareNotes ---
 
-const note = (step, octave, alteration = '0', log = 2, dots = 0) => ({ kind: 'note', step, alteration, octave, log, dots });
-const rest = (log = 2) => ({ kind: 'rest', log, dots: 0 });
-const mk = (events) => ({ length: '1/1', times: [], partials: [], events });
+const node = (name, attrs = {}, children = []) => ({ name, attrs: { other: {}, ...attrs }, children });
+const dur = (log = 2, dots = 0, scale = '1/1') => ({ dur: `${log}:${dots}:${scale}` });
+const note = (step, octave, alteration = '0', log = 2) =>
+  node('NoteEvent', { pitch: { step, alteration, octave }, other: dur(log) });
+const rest = (log = 2) => node('RestEvent', { other: dur(log) });
+const chord = (...notes) => node('EventChord', {}, notes);
+const mk = (...events) => ({ length: '1/1', times: [], partials: [], tree: node('SequentialMusic', {}, events) });
 
 test('compareNotes accepts equal music', () => {
-  const d = { upper: mk([note(0, 1), rest()]), lower: mk([note(3, 0)]) };
+  const d = { upper: mk(note(0, 1), rest()), lower: mk(note(3, 0)) };
   assert.deepEqual(compareNotes(d, structuredClone(d)), []);
 });
 
 test('compareNotes names variable and 1-based event index of a mismatch', () => {
-  const n = { upper: mk([note(0, 1), note(1, 1), note(2, 1)]) };
-  const o = { upper: mk([note(0, 1), note(1, 1), note(3, 1)]) };
+  const n = { upper: mk(note(0, 1), note(1, 1), note(2, 1)) };
+  const o = { upper: mk(note(0, 1), note(1, 1), note(3, 1)) };
   const errs = compareNotes(n, o);
   assert.equal(errs.length, 1);
-  assert.ok(errs[0].includes('upper') && errs[0].includes('event 3'), errs[0]);
+  assert.equal(errs[0], "upper, event 3: expected f' quarter, found e' quarter");
 });
 
 test('compareNotes reports a different spelling', () => {
-  const n = { upper: mk([note(6, 0)]) };
-  const o = { upper: mk([note(0, 0, '-1/2')]) };
-  assert.equal(compareNotes(n, o).length, 1);
+  const n = { upper: mk(note(6, 0)) };
+  const o = { upper: mk(note(0, 0, '-1/2')) };
+  const errs = compareNotes(n, o);
+  assert.equal(errs.length, 1);
+  assert.match(errs[0], /^upper, event 1: expected ces quarter, found h quarter/);
 });
 
 test('compareNotes accepts a consistent octave shift across variables', () => {
-  const n = { upper: mk([note(0, 0), note(1, 0)]), lower: mk([note(2, -1)]) };
-  const o = { upper: mk([note(0, 1), note(1, 1)]), lower: mk([note(2, 0)]) };
+  const n = { upper: mk(note(0, 0), note(1, 0)), lower: mk(note(2, -1)) };
+  const o = { upper: mk(note(0, 1), note(1, 1)), lower: mk(note(2, 0)) };
   assert.deepEqual(compareNotes(n, o), []);
 });
 
 test('compareNotes rejects an inconsistent octave shift', () => {
-  const n = { upper: mk([note(0, 0), note(1, 1)]) };
-  const o = { upper: mk([note(0, 1), note(1, 1)]) };
-  assert.ok(compareNotes(n, o).length > 0);
-  const n2 = { upper: mk([note(0, 0)]), lower: mk([note(2, -1)]) };
-  const o2 = { upper: mk([note(0, 1)]), lower: mk([note(2, -1)]) };
-  assert.ok(compareNotes(n2, o2).length > 0);
+  const n = { upper: mk(note(0, 0), note(1, 1)) };
+  const o = { upper: mk(note(0, 1), note(1, 1)) };
+  const errs = compareNotes(n, o);
+  assert.equal(errs.length, 1);
+  assert.match(errs[0], /^upper, event 2: .*octave differs/);
+  const n2 = { upper: mk(note(0, 0)), lower: mk(note(2, -1)) };
+  const o2 = { upper: mk(note(0, 1)), lower: mk(note(2, -1)) };
+  const errs2 = compareNotes(n2, o2);
+  assert.equal(errs2.length, 1);
+  assert.match(errs2[0], /^lower, event 1: .*octave differs/);
 });
 
-test('compareNotes reports differing variable sets and event counts', () => {
-  const a = { upper: mk([note(0, 1)]), lower: mk([note(0, 0)]) };
-  assert.ok(compareNotes(a, { upper: a.upper }).length > 0);
-  const errs = compareNotes({ upper: mk([note(0, 1)]) }, { upper: mk([note(0, 1), note(1, 1)]) });
-  assert.ok(errs.some((e) => e.includes('upper')), JSON.stringify(errs));
+test('compareNotes reports differing variable sets', () => {
+  const a = { upper: mk(note(0, 1)), lower: mk(note(0, 0)) };
+  const errs = compareNotes(a, { upper: a.upper });
+  assert.deepEqual(errs, ['variables differ: normalized has upper, lower, original has upper']);
+});
+
+test('compareNotes reports differing element counts', () => {
+  const errs = compareNotes({ upper: mk(note(0, 1)) }, { upper: mk(note(0, 1), note(1, 1)) });
+  assert.equal(errs.length, 1);
+  assert.match(errs[0], /^upper, event \d+: expected SequentialMusic with 2 elements, found 1$/);
+});
+
+test('compareNotes reports differing kinds of node', () => {
+  const errs = compareNotes({ upper: mk(note(0, 1), rest()) }, { upper: mk(note(0, 1), note(1, 1)) });
+  assert.equal(errs.length, 1);
+  assert.equal(errs[0], "upper, event 2: expected d' quarter, found rest quarter");
+});
+
+test('compareNotes ignores the order in which chord notes are written', () => {
+  const n = { upper: mk(chord(note(0, 1), note(2, 1))) };
+  const o = { upper: mk(chord(note(2, 1), note(0, 1))) };
+  assert.deepEqual(compareNotes(n, o), []);
+});
+
+test('compareNotes notices a tuplet scale', () => {
+  const n = { upper: mk(node('NoteEvent', { pitch: { step: 0, alteration: '0', octave: 1 }, other: dur(3, 0, '2/3') })) };
+  const o = { upper: mk(note(0, 1, '0', 3)) };
+  assert.equal(compareNotes(n, o).length, 1);
 });
 
 // --- integration through LilyPond ---
@@ -164,7 +213,7 @@ test('valid-octave has no errors', async () => {
 
 test('invalid/wrong-note names variable and event index', async () => {
   const { entry, errors } = await check('invalid/wrong-note');
-  assert.ok(errors.some((e) => /upper/.test(e) && /event \d+/.test(e)), JSON.stringify(errors));
+  assert.ok(errors.some((e) => /upper, event \d+/.test(e)), JSON.stringify(errors));
   for (const e of errors) assert.ok(e.startsWith(entry.dir), e);
 });
 
@@ -172,12 +221,14 @@ test('invalid/wrong-note-simplified has no errors', async () => {
   assert.deepEqual((await check('invalid/wrong-note-simplified')).errors, []);
 });
 
-test('invalid/wrong-spelling is an error', async () => {
-  assert.ok((await check('invalid/wrong-spelling')).errors.length > 0);
+test('invalid/wrong-spelling names variable and event index', async () => {
+  const { errors } = await check('invalid/wrong-spelling');
+  assert.ok(errors.some((e) => /upper, event \d+/.test(e)), JSON.stringify(errors));
 });
 
-test('invalid/octave-shift-one-note is an error', async () => {
-  assert.ok((await check('invalid/octave-shift-one-note')).errors.length > 0);
+test('invalid/octave-shift-one-note says the octave differs', async () => {
+  const { errors } = await check('invalid/octave-shift-one-note');
+  assert.ok(errors.some((e) => /octave differs/.test(e)), JSON.stringify(errors));
 });
 
 test('invalid/incomplete-bar mentions bars', async () => {
@@ -208,4 +259,144 @@ test('invalid/barcheck contains the bar-check warning', async () => {
 test('invalid/syntax has an error with a line number', async () => {
   const { errors } = await check('invalid/syntax');
   assert.ok(errors.some((e) => /line \d+/.test(e)), JSON.stringify(errors));
+});
+
+
+// --- inline pairs through LilyPond ---
+
+/** Runs the entry check on two inline versions of one entry in C major 4/4.
+ *  A side is either the music of `upper` as a string or an object {upper, lower, pedal}. */
+async function checkPair(normalized, original, bars = 1, options = {}) {
+  const build = (side, isNormalized) => {
+    const v = typeof side === 'string' ? { upper: side } : side;
+    const staff = (clef, music) => `{ \\clef ${clef} \\key c \\major \\time 4/4 ${music} }`;
+    const lines = ['\\version "2.26.0"', '\\language "deutsch"'];
+    lines.push(`upper = ${staff('treble', v.upper)}`);
+    lines.push(`lower = ${staff('bass', v.lower ?? `R1*${bars}`)}`);
+    if (v.pedal !== undefined) lines.push(`pedal = ${staff('bass', v.pedal)}`);
+    if (isNormalized) lines.push(`figuredBass = \\figuremode { s1*${bars} }`);
+    return lines.join('\n') + '\n';
+  };
+  const entry = { dir: 'inline', meta: { original_key: 'c-dur', bars: { from: 1, to: bars } } };
+  return checkEntryTexts(entry, { normalized: build(normalized, true), original: build(original, false) }, options);
+}
+
+const DIFFERENT = [
+  ['chord split differently', "<e' g'>2 c''2", "e'2 <g' c''>2", 1],
+  ['skip moved', "c'4 s4 d'2", "c'4 d'2 s4", 1],
+  ['multi-measure rest moved', "R1 c'1", "c'1 R1", 2],
+  [
+    'tuplet moved',
+    "\\tuplet 3/2 { c'8 d' e' } f'8 g' a' r8 r4",
+    "c'8 d' e' \\tuplet 3/2 { f'8 g' a' } r8 r4",
+    1,
+  ],
+  [
+    'repeat counts differ',
+    "\\repeat unfold 2 { c'2 } \\repeat unfold 4 { e'4 }",
+    "\\repeat unfold 3 { c'2 } \\repeat unfold 2 { e'4 }",
+    2,
+  ],
+  ['grace note becomes normal note', "\\grace c'8 d'4 r4 r2", "c'8 d'4 r8 r2", 1],
+  [
+    'voices moved',
+    "<< { c''2 d'' } \\\\ { e'2 f' } >> g'1",
+    "c''2 d'' << { e'2 f' } \\\\ g'1 >>",
+    2,
+  ],
+  ['chord repetition moved', "<c' e'>4 q <d' f'>4 r4", "<c' e'>4 <d' f'>4 q r4", 1],
+  ['tie removed', "c'2~ c'2", "c'2 c'2", 1],
+];
+
+for (const [label, a, b, bars] of DIFFERENT) {
+  test(`inline pair is reported as different: ${label}`, async () => {
+    const errors = await checkPair(a, b, bars);
+    assert.ok(errors.some((e) => /(upper|lower|pedal), event \d+/.test(e)), JSON.stringify(errors));
+  });
+}
+
+test('inline pair: chord note order does not matter', async () => {
+  assert.deepEqual(await checkPair("<c' e' g'>1", "<g' e' c'>1"), []);
+});
+
+test('inline pair: ignored markings do not matter', async () => {
+  assert.deepEqual(
+    await checkPair("c'4\\prall d'4-. e'4( f'4)", "c'4 d'4 e'4 f'4"),
+    [],
+  );
+});
+
+test('inline pair: a wrong note in lower is reported for lower', async () => {
+  const errors = await checkPair({ upper: "c'1", lower: 'c1' }, { upper: "c'1", lower: 'd1' });
+  assert.ok(errors.some((e) => /lower, event \d+/.test(e)), JSON.stringify(errors));
+});
+
+test('inline pair: a wrong note in pedal is reported for pedal', async () => {
+  const errors = await checkPair(
+    { upper: "c'1", lower: 'c1', pedal: 'c,1' },
+    { upper: "c'1", lower: 'c1', pedal: 'd,1' },
+  );
+  assert.ok(errors.some((e) => /pedal, event \d+/.test(e)), JSON.stringify(errors));
+});
+
+test('inline pair: a markings-only difference in a different variable is still equal', async () => {
+  assert.deepEqual(await checkPair("c'1", "c'1\\f"), []);
+});
+
+// --- never pass without having checked; unlocated log lines ---
+
+const fakeRun = (log) => async () => ({ pdf: undefined, errors: [], warnings: [], log });
+
+test('an incomplete dump is an error that names file and variable', async () => {
+  const errors = await checkPair("c'1", "c'1", 1, { run: fakeRun('Parsing...\nSuccess: compilation successfully completed') });
+  assert.ok(errors.some((e) => /inline\/normalized\.ly: .*variable upper.*incomplete/.test(e)), JSON.stringify(errors));
+  assert.ok(errors.some((e) => /inline\/original\.ly: .*variable lower.*incomplete/.test(e)), JSON.stringify(errors));
+  assert.ok(errors.every((e) => /incomplete/.test(e)), JSON.stringify(errors));
+});
+
+test('a missing entry.meta is an error, not a pass', async () => {
+  const errors = await checkEntryTexts({ dir: 'inline' }, { normalized: '', original: '' });
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /^inline: .*metadata/);
+  const viaFiles = await checkEntryMusic(root('valid'), { dir: 'inline' });
+  assert.equal(viaFiles.length, 1);
+});
+
+test('log lines without a file position are reported as errors of the entry', async () => {
+  const log = ['warning: something odd', 'programming error: broken', 'error: boom', 'fatal error: failed files: "x"'].join('\n');
+  const errors = await checkPair("c'1", "c'1", 1, { run: fakeRun(log) });
+  for (const word of ['warning: something odd', 'programming error: broken', 'error: boom']) {
+    assert.ok(errors.some((e) => e.startsWith('inline/normalized.ly: ') && e.includes(word)), word + JSON.stringify(errors));
+  }
+  assert.ok(!errors.some((e) => e.includes('failed files')), JSON.stringify(errors));
+});
+
+test('breve and longa have names, bar-count messages use reduced fractions', () => {
+  const errs = compareNotes(
+    { upper: mk(note(0, 1, '0', -1)) },
+    { upper: mk(note(1, 1, '0', -1)) },
+  );
+  assert.match(errs[0], /expected d' breve, found c' breve/);
+  const d = dumpOf();
+  for (const v of Object.values(d)) v.length = '6/4';
+  const bars = checkBars(d, { from: 5, to: 6 });
+  assert.ok(bars.some((e) => e.includes('(3/2 whole notes in 4/4 time)')), JSON.stringify(bars));
+});
+
+test('valid-minor (original in E minor) has no errors', async () => {
+  assert.deepEqual((await check('valid-minor')).errors, []);
+});
+
+test('valid-minor with one wrong note in the transposed original is an error', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kdz-'));
+  try {
+    cpSync(root('valid-minor'), dir, { recursive: true });
+    const f = join(dir, 'entries/romantik/franck/beispiel-orgel-t12/original.ly');
+    writeFileSync(f, readFileSync(f, 'utf8').replace('<e g>2. |', '<e a>2. |'));
+    const entry = loadEntries(dir)[0];
+    const errors = await checkEntryMusic(dir, entry);
+    assert.ok(errors.some((e) => /lower, event \d+/.test(e)), JSON.stringify(errors));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

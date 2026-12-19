@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=../../../../../../../schema/entry.schema.json
+epoch: romantik
+composer: César Franck
+piece: Beispiel "mit Pedal"
+instrument: orgel
+bars: { from: 12, to: 13, upbeat: true }
+original_key: e-moll
+types: [ganzschluss]
+analysis: Dominante mit Durterz über dem Pedalton e, Auflösung in die Tonika.
+source: erfunden für die Tests
+issue: 1

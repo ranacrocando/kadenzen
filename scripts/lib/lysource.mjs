@@ -8,11 +8,76 @@ const FORBIDDEN = ['score', 'bookpart', 'book', 'paper', 'layout', 'header', 'in
 const collapse = (s) => s.replace(/\s+/g, ' ').trim();
 
 function stripComments(text) {
-  return text.replace(/%\{[\s\S]*?%\}/g, ' ').replace(/%[^\n]*/g, '');
+  // Block comments keep their line breaks so that line numbers stay true.
+  return text.replace(/%\{[\s\S]*?%\}/g, (m) => m.replace(/[^\n]/g, ' ')).replace(/%[^\n]*/g, '');
 }
 
 function count(re, s) {
   return (s.match(re) ?? []).length;
+}
+
+const VERSION_LINE = /^\\version\s+"[^"]*"$/;
+const LANGUAGE_LINE = /^\\language\s+"[^"]*"$/;
+const ASSIGNMENT = /^[a-zA-Z]+\s*=(?:\s*\\[a-zA-Z]+)*$/;
+const RHS_WORDS = /^(?:\s*\\[a-zA-Z]+)*\s*$/;
+
+/**
+ * Walks the comment-free source once. Returns the brace depth in front of every character and the
+ * errors for everything at depth 0 that is not allowed there. Strings are read, but their
+ * braces are not counted.
+ */
+function scanTopLevel(src) {
+  const depthAt = new Array(src.length + 1).fill(0);
+  const errors = [];
+  let depth = 0;
+  const openedAt = []; // line of every { that is still open
+  let inString = false;
+  let line = 1;
+  let outside = ''; // text at depth 0 on the current line, braces left out
+  let awaitingBody = false; // an assignment was seen and its first { has not come yet
+  const endLine = () => {
+    const text = outside.trim();
+    if (text !== '') {
+      const assignment = /^[a-zA-Z]/.test(outside) && ASSIGNMENT.test(outside.trimEnd());
+      const rhsWords = awaitingBody && RHS_WORDS.test(outside);
+      if (!(VERSION_LINE.test(text) || LANGUAGE_LINE.test(text) || assignment || rhsWords)) {
+        errors.push(`line ${line}: only \\version, \\language and assignments starting in column 0 are allowed outside braces`);
+      }
+      awaitingBody = assignment || rhsWords;
+    }
+    outside = '';
+  };
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    depthAt[i] = depth;
+    if (c === '\n') {
+      endLine();
+      line++;
+      continue;
+    }
+    if (inString) {
+      if (c === '\\') i++;
+      else if (c === '"') inString = false;
+      if (depth === 0) outside += c;
+      continue;
+    }
+    if (c === '"') inString = true;
+    else if (c === '{') {
+      if (depth === 0) awaitingBody = false;
+      depth++;
+      openedAt.push(line);
+      continue;
+    } else if (c === '}') {
+      if (depth === 0) errors.push(`line ${line}: } without a matching {`);
+      depth = Math.max(0, depth - 1);
+      openedAt.pop();
+      continue;
+    }
+    if (depth === 0) outside += c;
+  }
+  endLine();
+  for (const at of openedAt) errors.push(`line ${at}: this { is never closed`);
+  return { depthAt, errors };
 }
 
 /**
@@ -43,12 +108,14 @@ export function checkSource(text, kind, originalKey) {
     }
   }
 
-  // Top-level variables and their text blocks.
-  const found = [...src.matchAll(/^([a-zA-Z]+)\s*=/gm)].map((m) => ({
-    name: m[1],
-    start: m.index + m[0].length,
-    begin: m.index,
-  }));
+  // Top-level structure: braces are counted, `<<` and `>>` are neutral. Outside all braces the file
+  // may only hold the \version line, the \language line and assignments that start in column 0.
+  const { depthAt, errors: structure } = scanTopLevel(src);
+  errors.push(...structure);
+
+  const found = [...src.matchAll(/^([a-zA-Z]+)\s*=/gm)]
+    .filter((m) => depthAt[m.index] === 0)
+    .map((m) => ({ name: m[1], start: m.index + m[0].length, begin: m.index }));
   const variables = found.map((v) => v.name);
   const blocks = new Map();
   found.forEach((v, i) => {
