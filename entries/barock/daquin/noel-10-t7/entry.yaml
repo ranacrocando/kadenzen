@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=../../../../schema/entry.schema.json
+epoch: barock
+composer: Louis-Claude Daquin
+piece: "Nouveau livre de noëls, Op. 2: X. Noël (Grand jeu et Duo)"
+instrument: orgel
+bars: { from: 7, to: 8 }
+original_key: g-dur
+types: [ganzschluss]
+analysis: >-
+  Zweistimmige Schlusskadenz. Der Bass steigt in Sexten unter der Oberstimme von der
+  6. zur 8. Stufe (IV6, V6, I), springt zur 4. Stufe und schließt über V nach I.
+  Die Oberstimme trillert auf der 2. Stufe und nimmt den Schlusston vorweg.
+source:
+  edition: "Pierre Gouin (Hrsg.), Montréal: Les Éditions Outremontaises, 2007"
+  imslp: "https://imslp.org/wiki/Livre_de_No%C3%ABls%2C_Op.2_(Daquin%2C_Louis-Claude)"
+  imslp_file: 392128
+  license: cc-by-sa-4.0
+license: cc-by-sa-4.0
+attribution: "Nach der Ausgabe von Pierre Gouin, Les Éditions Outremontaises, Montréal 2007 (IMSLP #392128)"

@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=../../../../schema/entry.schema.json
+epoch: barock
+composer: Louis-Claude Daquin
+piece: "Nouveau livre de noëls, Op. 2: X. Noël (Grand jeu et Duo)"
+instrument: orgel
+bars: { from: 45, to: 48, upbeat: true }
+original_key: g-dur
+types: [zwischendominante, ganzschluss]
+analysis: >-
+  Ausweichung in die Dominante: V, deren eigene Dominante mit erhöhter Terz, wieder V.
+  Dann tritt im Bass die 4. Stufe als Septime der Dominante ein (Sekundakkord) und führt nach I6 zurück.
+  Der Bass steigt stufenweise ab und schließt über V in die Tonika.
+source:
+  edition: "Pierre Gouin (Hrsg.), Montréal: Les Éditions Outremontaises, 2007"
+  imslp: "https://imslp.org/wiki/Livre_de_No%C3%ABls%2C_Op.2_(Daquin%2C_Louis-Claude)"
+  imslp_file: 392128
+  license: cc-by-sa-4.0
+license: cc-by-sa-4.0
+attribution: "Nach der Ausgabe von Pierre Gouin, Les Éditions Outremontaises, Montréal 2007 (IMSLP #392128)"

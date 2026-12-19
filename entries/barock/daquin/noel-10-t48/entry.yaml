@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=../../../../schema/entry.schema.json
+epoch: barock
+composer: Louis-Claude Daquin
+piece: "Nouveau livre de noëls, Op. 2: X. Noël (Grand jeu et Duo)"
+instrument: orgel
+bars: { from: 48, to: 51 }
+original_key: g-dur
+types: [orgelpunkt]
+analysis: >-
+  Orgelpunkt auf der 1. Stufe (Oktave im Bass). Darüber pendelt die rechte Hand in Terzen
+  von der Tonika über einen Durchgang (Sekundakkord-Klang) zurück; am Ende tritt die Subdominante ein.
+source:
+  edition: "Pierre Gouin (Hrsg.), Montréal: Les Éditions Outremontaises, 2007"
+  imslp: "https://imslp.org/wiki/Livre_de_No%C3%ABls%2C_Op.2_(Daquin%2C_Louis-Claude)"
+  imslp_file: 392128
+  license: cc-by-sa-4.0
+license: cc-by-sa-4.0
+attribution: "Nach der Ausgabe von Pierre Gouin, Les Éditions Outremontaises, Montréal 2007 (IMSLP #392128)"
