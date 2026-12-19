@@ -6,4 +6,6 @@ instrument: klavier
 bars: { from: 5, to: 6 }
 original_key: es-dur
 types: [ganzschluss, quartsextvorhalt]
-source: erfunden für die Tests
+source: { edition: "erfunden für die Tests", license: public-domain }
+license: cc-by-sa-4.0
+attribution: "Erfundenes Beispiel für die Tests"

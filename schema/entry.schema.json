@@ -3,7 +3,7 @@
   "title": "Kadenzen entry",
   "type": "object",
   "additionalProperties": false,
-  "required": ["epoch", "composer", "piece", "instrument", "bars", "original_key", "types", "analysis", "source"],
+  "required": ["epoch", "composer", "piece", "instrument", "bars", "original_key", "types", "analysis", "source", "license", "attribution"],
   "properties": {
     "epoch": { "enum": ["barock", "klassik", "romantik", "spaetromantik", "moderne"] },
     "composer": { "type": "string", "minLength": 1 },
@@ -37,7 +37,27 @@
       }
     },
     "analysis": { "type": "string", "minLength": 1 },
-    "source": { "type": "string", "minLength": 1 },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["edition", "license"],
+      "properties": {
+        "edition": { "type": "string", "minLength": 1 },
+        "imslp": { "type": "string", "pattern": "^https://imslp\\.org/" },
+        "imslp_file": { "type": "integer", "minimum": 1 },
+        "license": {
+          "enum": [
+            "public-domain", "cc0-1.0", "cc-by-3.0", "cc-by-4.0", "cc-by-sa-3.0", "cc-by-sa-4.0",
+            "cc-by-nc-3.0", "cc-by-nc-4.0", "cc-by-nc-sa-3.0", "cc-by-nc-sa-4.0",
+            "cc-by-nd-3.0", "cc-by-nd-4.0", "cc-by-nc-nd-3.0", "cc-by-nc-nd-4.0",
+            "all-rights-reserved", "unknown"
+          ]
+        }
+      }
+    },
+    "license": { "enum": ["cc0-1.0", "cc-by-3.0", "cc-by-4.0", "cc-by-sa-3.0", "cc-by-sa-4.0", "cc-by-nc-3.0", "cc-by-nc-4.0", "cc-by-nc-sa-3.0", "cc-by-nc-sa-4.0"] },
+    "attribution": { "type": "string", "minLength": 1, "pattern": "^[^\\r\\n]+$" },
+    "license_decision": { "type": "string", "minLength": 1 },
     "issue": { "type": "integer", "minimum": 1 },
     "simplified": { "type": "boolean" },
     "order": { "type": "integer", "minimum": 1 }

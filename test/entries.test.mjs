@@ -34,6 +34,14 @@ const cases = {
   'extra-file': ['exactly'],
   'missing-file': ['original.ly'],
   'yaml-syntax': [],
+  'licence-sharealike-mismatch': ['cc-by-sa-4.0'],
+  'licence-noncommercial-dropped': ['nc'],
+  'licence-no-derivatives': ['license_decision'],
+  'licence-unknown': ['license_decision'],
+  'licence-imslp-without-file': ['imslp_file'],
+  'licence-missing': ['license'],
+  'attribution-comment-missing': ['normalized.ly', 'Erfundenes Beispiel für die Tests'],
+  'licence-comment-differs': ['original.ly', 'Lizenz'],
 };
 
 for (const [name, needles] of Object.entries(cases)) {
@@ -48,6 +56,19 @@ for (const [name, needles] of Object.entries(cases)) {
     }
   });
 }
+
+test('valid-no-derivatives passes with a license_decision', () => {
+  const entries = loadEntries(root('valid-no-derivatives'));
+  assert.equal(entries.length, 1);
+  assert.deepEqual(entries[0].errors, []);
+});
+
+test('licence fixtures fail for their own reason only', () => {
+  for (const name of ['licence-sharealike-mismatch', 'licence-noncommercial-dropped', 'licence-no-derivatives', 'licence-unknown', 'licence-imslp-without-file', 'licence-missing', 'attribution-comment-missing', 'licence-comment-differs']) {
+    const [e] = loadEntries(root(`invalid/${name}`));
+    assert.equal(e.errors.length, 1, `${name}: ${JSON.stringify(e.errors)}`);
+  }
+});
 
 test('missing or empty entries/ returns []', () => {
   const tmp = mkdtempSync(join(tmpdir(), 'kdz-'));

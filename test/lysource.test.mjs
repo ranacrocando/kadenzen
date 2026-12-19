@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { checkSource } from '../scripts/lib/lysource.mjs';
+import { checkSource, checkAttributionComments } from '../scripts/lib/lysource.mjs';
 import { LILYPOND_VERSION } from '../scripts/lib/lilyversion.mjs';
 
 const MOZ = 'test/fixtures/valid/entries/klassik/mozart/beispiel-klavier-t5/';
@@ -127,7 +127,7 @@ test('pedal without time', () => {
 test('an indented assignment is an error that names the line', () => {
   const text = read(FRA + 'normalized.ly').replace(/^pedal =/m, ' pedal =');
   const r = checkSource(text, 'normalized', 'a-moll');
-  assert.ok(r.errors.some((e) => /line 5\b/.test(e)), JSON.stringify(r.errors));
+  assert.ok(r.errors.some((e) => /line 7\b/.test(e)), JSON.stringify(r.errors));
   assert.ok(!r.variables.includes('pedal'));
 });
 
@@ -170,10 +170,43 @@ test('the four valid fixture files have no top-level errors', () => {
 
 test('an unclosed brace is an error that names the line where it was opened', () => {
   const r = checkSource(normalized.replace(/^(lower = .*) \}$/m, '$1'), 'normalized', 'es-dur');
-  assert.ok(r.errors.some((e) => /^line 4: this \{ is never closed/.test(e)), JSON.stringify(r.errors));
+  assert.ok(r.errors.some((e) => /^line 6: this \{ is never closed/.test(e)), JSON.stringify(r.errors));
 });
 
 test('a closing brace without an opening one is an error', () => {
   const r = checkSource(normalized + '}\n', 'normalized', 'es-dur');
   assert.ok(r.errors.some((e) => /without a matching/.test(e)), JSON.stringify(r.errors));
+});
+
+
+
+const ATTR = { attribution: 'Nach der Ausgabe von M. Muster (IMSLP #1)', license: 'cc-by-sa-4.0' };
+const HEAD = `% ${ATTR.attribution}\n% Lizenz: ${ATTR.license}\n`;
+
+test('checkAttributionComments accepts both lines, before \\version or later', () => {
+  assert.deepEqual(checkAttributionComments(`${HEAD}\\version "2.26.0"\n`, ATTR), []);
+  assert.deepEqual(checkAttributionComments(`\\version "2.26.0"\n${HEAD}`, ATTR), []);
+  assert.deepEqual(checkAttributionComments(HEAD.replace(/\n/g, '  \r\n'), ATTR), []);
+});
+
+test('checkAttributionComments names the missing attribution line', () => {
+  const errors = checkAttributionComments(`% Lizenz: ${ATTR.license}\n`, ATTR);
+  assert.equal(errors.length, 1);
+  assert.ok(errors[0].includes(`% ${ATTR.attribution}`), errors[0]);
+});
+
+test('checkAttributionComments names a differing licence line', () => {
+  const errors = checkAttributionComments(`% ${ATTR.attribution}\n% Lizenz: cc-by-4.0\n`, ATTR);
+  assert.equal(errors.length, 1);
+  assert.ok(errors[0].includes('% Lizenz: cc-by-sa-4.0'), errors[0]);
+});
+
+test('checkAttributionComments needs whole lines', () => {
+  const errors = checkAttributionComments(`c'4 % ${ATTR.attribution}\n% Lizenz: ${ATTR.license} extra\n`, ATTR);
+  assert.equal(errors.length, 2);
+});
+
+test('comment lines before \\version do not disturb checkSource', () => {
+  const text = `${HEAD}\\version "${LILYPOND_VERSION}"\n\\language "deutsch"\nupper = { \\clef treble \\key c \\major \\time 4/4 c'1 }\nlower = { \\clef bass \\key c \\major \\time 4/4 c1 }\nfiguredBass = \\figuremode { s1 }\n`;
+  assert.deepEqual(checkSource(text, 'normalized', 'c-dur').errors, []);
 });

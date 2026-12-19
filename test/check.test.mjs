@@ -42,6 +42,12 @@ test('valid-octave passes', { timeout: TIMEOUT }, async () => {
   assert.equal(r.code, 0, r.stdout + r.stderr);
 });
 
+test('valid-no-derivatives passes', { timeout: TIMEOUT }, async () => {
+  const r = await run(join(fixtures, 'valid-no-derivatives'));
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  assert.deepEqual(r.lines, ['1 entries, 0 errors']);
+});
+
 test('wrong-note-simplified passes', { timeout: TIMEOUT }, async () => {
   const r = await run(join(fixtures, 'invalid', 'wrong-note-simplified'));
   assert.equal(r.code, 0, r.stdout + r.stderr);
@@ -52,7 +58,18 @@ test('invalid fixtures fail', { concurrency: true, timeout: TIMEOUT * 2 }, async
   const names = (await readdir(join(fixtures, 'invalid'), { withFileTypes: true }))
     .filter((d) => d.isDirectory() && d.name !== 'wrong-note-simplified')
     .map((d) => d.name);
-  const extra = { 'wrong-normalized-key': '\\key c \\major', 'wrong-original-key': '\\key a \\minor' };
+  const extra = {
+    'wrong-normalized-key': '\\key c \\major',
+    'wrong-original-key': '\\key a \\minor',
+    'licence-sharealike-mismatch': 'cc-by-sa-4.0',
+    'licence-noncommercial-dropped': 'nc',
+    'licence-no-derivatives': 'license_decision',
+    'licence-unknown': 'license_decision',
+    'licence-imslp-without-file': 'imslp_file',
+    'licence-missing': 'license',
+    'attribution-comment-missing': 'normalized.ly',
+    'licence-comment-differs': 'Lizenz',
+  };
   await Promise.all(
     names.map((name) =>
       t.test(name, { timeout: TIMEOUT }, async () => {
@@ -63,6 +80,8 @@ test('invalid fixtures fail', { concurrency: true, timeout: TIMEOUT * 2 }, async
         assert.ok(r.stdout.includes(entry.dir), `stdout lacks ${entry.dir}:\n${r.stdout}`);
         assert.match(r.lines.at(-1), /^1 entries, [1-9]\d* errors$/);
         if (extra[name]) assert.ok(r.stdout.includes(extra[name]), r.stdout);
+        if (name === 'attribution-comment-missing') assert.ok(r.stdout.includes('Erfundenes Beispiel für die Tests'), r.stdout);
+        if (name === 'licence-comment-differs') assert.ok(r.stdout.includes('original.ly'), r.stdout);
       }),
     ),
   );

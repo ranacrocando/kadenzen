@@ -3,6 +3,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Ajv2020 from 'ajv/dist/2020.js';
 import { parse as parseYaml } from 'yaml';
+import { checkLicences } from './licences.mjs';
+import { checkAttributionComments } from './lysource.mjs';
 
 const SCHEMA_PATH = fileURLToPath(new URL('../../schema/entry.schema.json', import.meta.url));
 const schema = JSON.parse(readFileSync(SCHEMA_PATH, 'utf8'));
@@ -65,6 +67,14 @@ function loadEntry(rootDir, epoch, composerSlug, slug) {
   if (meta) {
     if (typeof meta.epoch === 'string' && meta.epoch !== epoch) {
       fail(`epoch "${meta.epoch}" does not match folder "${epoch}"`);
+    }
+    for (const msg of checkLicences(meta)) fail(msg);
+    if (typeof meta.attribution === 'string' && typeof meta.license === 'string') {
+      for (const name of ['normalized.ly', 'original.ly']) {
+        if (!files.includes(name)) continue;
+        const text = readFileSync(join(abs, name), 'utf8');
+        for (const msg of checkAttributionComments(text, meta)) fail(`${name}: ${msg}`);
+      }
     }
     const bars = meta.bars;
     if (bars && Number.isInteger(bars.from) && Number.isInteger(bars.to)) {

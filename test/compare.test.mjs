@@ -281,6 +281,12 @@ async function checkPair(normalized, original, bars = 1, options = {}) {
   return checkEntryTexts(entry, { normalized: build(normalized, true), original: build(original, false) }, options);
 }
 
+test('bar checks are not music: with and without them the pair is equal', async () => {
+  const errors = await checkPair("c'2 d'2 | e'1 |", "c'2 d'2 e'1", 2);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(await checkPair("c'2 d'2 e'1", "c'2 d'2 | e'1 |", 2), []);
+});
+
 const DIFFERENT = [
   ['chord split differently', "<e' g'>2 c''2", "e'2 <g' c''>2", 1],
   ['skip moved', "c'4 s4 d'2", "c'4 d'2 s4", 1],

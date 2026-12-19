@@ -164,3 +164,17 @@ export function checkSource(text, kind, originalKey) {
 
   return { variables, errors };
 }
+
+/**
+ * Checks that a .ly file carries the attribution as comment lines: `% <attribution>` and
+ * `% Lizenz: <license>`, each as a whole line (trailing whitespace ignored), anywhere in the file.
+ * @param {string} text  file content
+ * @param {{attribution: string, license: string}} meta  values of the entry
+ * @returns {string[]} one message per missing line, saying which line was expected
+ */
+export function checkAttributionComments(text, { attribution, license }) {
+  const lines = new Set(text.split(/\r\n?|\n/).map((l) => l.trimEnd()));
+  return [`% ${attribution}`, `% Lizenz: ${license}`]
+    .filter((expected) => !lines.has(expected))
+    .map((expected) => `missing comment line "${expected}"`);
+}

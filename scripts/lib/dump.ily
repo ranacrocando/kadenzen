@@ -19,7 +19,8 @@
      DecrescendoEvent       ; \>
      TextScriptEvent        ; ^"text"
      FingeringEvent         ; -1
-     TrillSpanEvent))  % TrillSpanEvent: \startTrillSpan \stopTrillSpan
+     TrillSpanEvent         ; \startTrillSpan \stopTrillSpan
+     BarCheckEvent))        % | (a bar check is a test, not music)
 
 % Children of a music node. for-some-music also reaches articulations, but the walk is done
 % here on purpose so that the order and the set of children are explicit.

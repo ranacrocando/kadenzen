@@ -7,5 +7,7 @@ bars: { from: 12, to: 13, upbeat: true }
 original_key: e-moll
 types: [ganzschluss]
 analysis: Dominante mit Durterz über dem Pedalton e, Auflösung in die Tonika.
-source: erfunden für die Tests
+source: { edition: "Testausgabe, Musterverlag 2007", imslp: "https://imslp.org/wiki/Beispiel", imslp_file: 123456, license: cc-by-sa-4.0 }
+license: cc-by-sa-4.0
+attribution: "Nach der Ausgabe von M. Muster, Musterverlag 2007 (IMSLP #123456)"
 issue: 1

@@ -7,4 +7,6 @@ bars: { from: 5, to: 7 }
 original_key: es-dur
 types: [ganzschluss, quartsextvorhalt]
 analysis: Quartsextvorhalt, dann V7 mit der 7 in der Oberstimme, Auflösung in die Terz.
-source: erfunden für die Tests
+source: { edition: "erfunden für die Tests", license: public-domain }
+license: cc-by-sa-4.0
+attribution: "Erfundenes Beispiel für die Tests"
