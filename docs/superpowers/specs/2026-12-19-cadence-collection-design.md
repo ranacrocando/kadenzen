@@ -150,8 +150,9 @@ The check scripts have unit tests with fixture entries: one valid, and one per f
 ## 8. Repository rules
 
 - private repository under the account `ranacrocando`; all git and `gh` actions use that account
-- changes reach `main` through pull requests with squash merge, and only with green checks
-- On GitHub's free plan, rulesets are not enforced for private repositories (stated in the lily-on-eink README). The rules above are therefore a convention until the repository is public or the plan changes; the ruleset file is committed anyway so it can be applied then.
+- changes reach `main` through pull requests
+- squash merge is the only merge method: the repository settings disable merge commits and rebase merging (these settings work on private repositories on the free plan)
+- GitHub's free plan does not enforce rulesets or required checks on private repositories. Instead the repository's `CLAUDE.md` carries the rule: before merging any pull request, Claude runs `gh pr checks` and merges only if every check is green; it never merges with failed, pending or missing checks, and it merges with `--squash`.
 
 ## 9. Open points to verify during implementation
 
