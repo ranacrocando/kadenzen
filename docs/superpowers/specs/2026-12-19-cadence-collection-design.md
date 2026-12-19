@@ -71,7 +71,7 @@ Upbeat: with `upbeat: true` the music starts with a partial bar (`\partial`) bef
 
 - First line: a `\version` statement naming the LilyPond version of the pinned lily-on-eink engine. Second line: `\language "deutsch"`. Note names are German: `h` is B, `b` is B flat, `es`, `as`, `fis`. They match the key names in `entry.yaml`. CI uses that engine; there is no separate LilyPond installation.
 - The file defines variables only: no `\score`, `\book`, `\paper` or `\layout`. Layout belongs to the build.
-- The file contains no Scheme code and no LilyPond-in-Scheme, because Scheme could redefine the helpers of the comparison and switch it off: outside comments and double-quoted strings, `$` and every `#` are rejected except `#'symbol`, `##t`, `##f`, `#"string"` and `#` in front of a digit or sign.
+- The file contains no Scheme code and no LilyPond-in-Scheme, because Scheme could redefine the helpers of the comparison and switch it off: outside comments and double-quoted strings, every `$` is rejected, and every `#` is rejected except `##t`, `##f`, `#'symbol` (letters and hyphens only) and `#` followed by a number. Each of these must be followed by whitespace, `}`, `>` or the end of the file; Scheme strings and quoted lists or pairs (`#'(`) are not allowed, because Guile's reader and our scanner would disagree about what they contain.
 - Variables: `upper` and `lower` (required), `pedal` (optional; its presence gives a third staff).
 - Each of these starts with `\clef`, `\key` and `\time`, in that order; with an upbeat, `\partial` follows.
 

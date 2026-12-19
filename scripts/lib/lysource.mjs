@@ -11,11 +11,16 @@ const collapse = (s) => s.replace(/\s+/g, ' ').trim();
  * Removes comments, reading double-quoted strings (with \\" escapes) so that a % inside a string
  * does not start a comment. Block comments keep their line breaks so that line numbers stay true;
  * the text of a line comment is removed up to its line break.
- * @returns {{text: string, errors: string[]}}  errors for a block comment or string that never ends
+ * `marked` is the same text with every comment replaced by a COMMENT character (a block comment keeps
+ * its line breaks), so that checkNoScheme sees where a comment touched a token.
+ * @returns {{text: string, marked: string, errors: string[]}}  errors for a block comment or string that never ends
  */
+const COMMENT = '\u0001';
+
 function stripComments(text) {
   const errors = [];
   let out = '';
+  let marked = '';
   let line = 1;
   let i = 0;
   while (i < text.length) {
@@ -38,7 +43,9 @@ function stripComments(text) {
         j++;
       }
       if (!closed) errors.push(`line ${start}: this string is never closed`);
-      out += text.slice(i, Math.min(j + 1, text.length));
+      const str = text.slice(i, Math.min(j + 1, text.length));
+      out += str;
+      marked += str;
       i = j + 1;
     } else if (c === '%' && text[i + 1] === '{') {
       const end = text.indexOf('%}', i + 2);
@@ -46,17 +53,20 @@ function stripComments(text) {
       if (end < 0) errors.push(`line ${line}: this block comment is never closed`);
       const block = text.slice(i, stop);
       out += block.replace(/[^\n]/g, ' ');
+      marked += COMMENT + block.replace(/[^\n]/g, ' ').slice(1);
       line += (block.match(/\n/g) ?? []).length;
       i = stop;
     } else if (c === '%') {
+      marked += COMMENT;
       while (i < text.length && text[i] !== '\n') i++;
     } else {
       if (c === '\n') line++;
       out += c;
+      marked += c;
       i++;
     }
   }
-  return { text: out, errors };
+  return { text: out, marked, errors };
 }
 
 /** Same length as src, line breaks kept; everything between the quotes of a string becomes a blank. */
@@ -83,34 +93,29 @@ function maskStrings(src) {
 
 /**
  * Entry files hold music only: no Scheme and no LilyPond-in-Scheme, because Scheme could redefine
- * the helpers of the comparison. Looks outside strings and comments. Allowed: #'symbol, ##t, ##f,
- * #"string" and # in front of a digit or sign. Every other # and every $ is an error.
+ * the helpers of the comparison. Wherever Guile's reader takes over, this scanner cannot follow it
+ * reliably, so only forms that Guile reads as one atom are allowed. Looks outside strings and
+ * comments. Every $ is an error. A # is an error except in ##t, ##f, #'symbol (letters and hyphens)
+ * and #number, each followed by whitespace, } or > or the end of the text.
  */
+const SCHEME_ATOM = /^(?:##[tf]|#'[A-Za-z][A-Za-z-]*|#[+-]?\d+(?:\.\d+)?)(?=[\s}>]|$)/;
+
 function checkNoScheme(src) {
   const masked = maskStrings(src);
   const errors = [];
   let line = 1;
+  const report = (at) =>
+    errors.push(
+      `line ${line}: Scheme is not allowed in entry files ("${masked.slice(at, at + 3).replace(COMMENT, '%').trimEnd()}"); the only allowed forms are ##t, ##f, #'symbol and #number`,
+    );
   for (let i = 0; i < masked.length; i++) {
     const c = masked[i];
     if (c === '\n') line++;
-    else if (c === '$') {
-      errors.push(`line ${line}: Scheme is not allowed in an entry file ("${masked.slice(i, i + 2).trimEnd()}")`);
-    } else if (c === '#') {
-      const next = masked[i + 1] ?? '';
-      if (next === '#') {
-        const word = /^[tf](?![A-Za-z0-9_-])/.exec(masked.slice(i + 2));
-        if (word) i += 2;
-        else {
-          errors.push(`line ${line}: Scheme is not allowed in an entry file ("${masked.slice(i, i + 3).trimEnd()}")`);
-          i++;
-        }
-      } else if (next === "'" || next === '"') {
-        i++;
-      } else if (/[0-9+-]/.test(next)) {
-        // a number
-      } else {
-        errors.push(`line ${line}: Scheme is not allowed in an entry file ("${masked.slice(i, i + 2).trimEnd()}")`);
-      }
+    else if (c === '$') report(i);
+    else if (c === '#') {
+      const atom = SCHEME_ATOM.exec(masked.slice(i));
+      if (atom) i += atom[0].length - 1;
+      else report(i);
     }
   }
   return errors;
@@ -214,7 +219,7 @@ export function checkSource(text, kind, originalKey) {
     errors.push('There must be no other \\language statement.');
   }
 
-  errors.push(...checkNoScheme(src));
+  errors.push(...checkNoScheme(stripped.marked));
 
   for (const word of FORBIDDEN) {
     if (new RegExp(`\\\\${word}(?![a-zA-Z])`).test(src)) {

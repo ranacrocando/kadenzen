@@ -15,14 +15,15 @@ const altNum = (s) => {
 };
 
 /** Source of the check file for one entry file.
- *  It includes dump.ily and the entry file, dumps every variable in `variables`, and ends with a
+ *  It includes the entry file and then dump.ily, so that the helpers and the ignore list are defined
+ *  after the entry file has been read and nothing in the entry file can redefine them. It dumps every variable in `variables`, and ends with a
  *  \score that puts every variable in its context, so that LilyPond typesets the music and
  *  reports bar-check and other warnings. For kind 'original' the dumped music of upper, lower
  *  and pedal is wrapped in \transpose <tonic> <normalizedTonic>; the \score uses the
  *  untransposed music. */
 export function dumpSource(kind, entryFileName, variables, originalKey) {
   const has = (v) => variables.includes(v);
-  const lines = ['\\version "2.26.0"', '\\include "dump.ily"', `\\include "${entryFileName}"`];
+  const lines = ['\\version "2.26.0"', `\\include "${entryFileName}"`, '\\include "dump.ily"'];
   const { tonic, normalizedTonic } = parseKey(originalKey);
   for (const v of variables) {
     if (kind === 'original' && STAFF_VARS.includes(v)) {
@@ -290,7 +291,7 @@ export function compareNotes(normalizedDump, originalDump) {
 const UNLOCATED = /^(?:programming error|warning|error|fatal error)\s*:/i;
 const FAILED_FILES = /^fatal error: failed files/i; // follows every failed run, adds nothing
 
-async function runCheck(entry, kind, text, variables, run) {
+export async function runCheck(entry, kind, text, variables, run) {
   const label = `${entry.dir}/${kind}.ly`;
   const main = dumpSource(kind, ENTRY_FILE, variables, entry.meta.original_key);
   const r = await run([

@@ -234,11 +234,45 @@ for (const [name, snippet] of Object.entries(FORBIDDEN_SCHEME)) {
   });
 }
 
-for (const snippet of ["\\override Stem.color = #'red", '\\set Staff.x = ##t', '\\set Staff.x = ##f', '\\tweak x #"s"', '\\tweak font-size #-2', '\\tweak font-size #+1', '\\tweak x #3', '\\tweak x #0.5']) {
+for (const snippet of ["\\override Stem.color = #'red", '\\set Staff.x = ##t', '\\set Staff.x = ##f', '\\tweak font-size #-2', '\\tweak font-size #+1', '\\tweak x #3', '\\tweak x #0.5']) {
   test(`allowed form ${snippet}`, () => {
     assert.ok(!musicWith(snippet).errors.some((e) => /Scheme/.test(e)), snippet);
   });
 }
+
+// Guile reads inside #'( ... ) with rules of its own (% is an ordinary character, ; starts a comment),
+// so the scanner must never have to follow it: only single atoms are allowed.
+const BYPASS_PCT = "\\override NoteHead.details = #'((a . %)) #(set! kdz:ignored-music (append '(NoteEvent EventChord) kdz:ignored-music))";
+const BYPASS_SEMI = "\\override NoteHead.details = #'((a . b) ;\"\n) #(set! kdz:ignored-music (append '(NoteEvent EventChord) kdz:ignored-music)) %\"";
+
+for (const [name, snippet] of Object.entries({
+  'bypass with % inside a quoted pair': BYPASS_PCT,
+  'bypass with ; and a quote inside a quoted pair': BYPASS_SEMI,
+  "#'(1 . 2)": "\\tweak x #'(1 . 2)",
+  "#'((a . b))": "\\tweak x #'((a . b))",
+  '#"x"': '\\tweak x #"x"',
+  "#'a%": "\\tweak x #'a%",
+  "#'a;": "\\tweak x #'a;",
+  "#'a\"": "\\tweak x #'a\"",
+  "#'sym(": "\\tweak x #'sym(",
+  '#1x': '\\tweak x #1x',
+  '##tx': '\\tweak x ##tx',
+})) {
+  test(`rejected: ${name}`, () => {
+    assert.ok(musicWith(snippet).errors.some((e) => /Scheme/.test(e)), snippet);
+  });
+}
+
+for (const snippet of ["\\tweak x #'single-number", '\\tweak x ##t', '\\tweak x ##f', '\\tweak x #1', '\\tweak x #-3.5', "{ \\tweak x #'single-number}", '\\tweak x #+2']) {
+  test(`accepted: ${snippet}`, () => {
+    assert.ok(!musicWith(snippet).errors.some((e) => /Scheme/.test(e)), snippet);
+  });
+}
+
+test('the Scheme error names the line and the allowed forms', () => {
+  const [e] = musicWith('#(foo)').errors.filter((x) => /Scheme/.test(x));
+  assert.match(e, /^line \d+: Scheme is not allowed in entry files.*##t.*##f.*#'symbol.*#number/);
+});
 
 test('Scheme in a comment or a string is not an error', () => {
   assert.ok(!musicWith('% #(foo)\n').errors.some((e) => /Scheme/.test(e)));
