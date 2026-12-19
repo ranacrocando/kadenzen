@@ -7,7 +7,7 @@ bars: { from: 5, to: 6 }
 original_key: d-dur
 types: [uebermaessiger-sextakkord, ganzschluss]
 analysis: >-
-  Der Bass steigt von der 1. Stufe chromatisch zur 5. ab: I, IV6, dann über der erniedrigten 6. Stufe
+  Der Bass steigt von der 1. Stufe über die 6. chromatisch zur 5. ab: I, IV6, dann über der erniedrigten 6. Stufe
   ein übermäßiger Sextakkord (mit erhöhter 4. Stufe im Tenor und der 2. Stufe im Sopran), der sich in die Dominante auflöst.
   Über der Dominante liegt im Sopran die Sexte; Schluss in die Tonika.
 source:

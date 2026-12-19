@@ -6,5 +6,5 @@ upper = { \clef treble \key c \major \time 4/4
   << { d''4 f' g' f' | e'4 r r2 } \\ { d'1 | c'4 r r2 } >> | }
 lower = { \clef bass \key c \major \time 4/4 
   << { a4 as g2~ | g4 r r2 } \\ { h,1 | c4 r r2 } >> | }
-figuredBass = \figuremode { <7>4 <7-> <6 5>2 | s1 | }
+figuredBass = \figuremode { <7>4 <7-> <6> <6 5> | s1 | }
 numerals = \lyricmode { VII2 V | I1 | }
