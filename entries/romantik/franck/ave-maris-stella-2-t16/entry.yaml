@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=../../../../schema/entry.schema.json
+epoch: romantik
+composer: César Franck
+piece: "Pièces posthumes: 29. Prélude pour l'Ave Maris Stella (2)"
+instrument: orgel
+bars: { from: 16, to: 19 }
+original_key: d-dur
+types: [ganzschluss, plagalschluss, orgelpunkt, quartsextvorhalt]
+analysis: >-
+  Schlusskadenz. Über der 5. Stufe im Bass Quartsextvorhalt und Dominantseptakkord. Dann hält das Pedal den Grundton:
+  darüber Tonika, auf der vierten Zählzeit noch einmal der Dominantseptakkord, wieder Tonika, und auf der vierten Zählzeit
+  die Mollsubdominante mit hinzugefügter Sexte (erniedrigte 6. Stufe im Alt), die plagal in den Schlussakkord fällt.
+source:
+  edition: "Pierre Gouin (Hrsg.), Montréal: Les Éditions Outremontaises, 2010"
+  imslp: "https://imslp.org/wiki/Pi%C3%A8ces_posthumes_(Franck,_C%C3%A9sar)"
+  imslp_file: 500093
+  license: cc-by-sa-4.0
+license: cc-by-sa-4.0
+attribution: "Nach der Ausgabe von Pierre Gouin, Les Éditions Outremontaises, Montréal 2010 (IMSLP #500093)"
