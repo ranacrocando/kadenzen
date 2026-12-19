@@ -1,0 +1,18 @@
+{
+  "name": "kadenzen",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test",
+    "check": "node scripts/check.mjs",
+    "build": "node scripts/build.mjs"
+  },
+  "dependencies": {
+    "@lily-on-eink/core": "https://github.com/ranacrocando/lily-on-eink/releases/download/v0.1.0/lily-on-eink-core-0.1.0.tgz",
+    "@lily-on-eink/engine-wasm": "https://github.com/ranacrocando/lily-on-eink/releases/download/v0.1.0/lily-on-eink-engine-wasm-0.1.0.tgz",
+    "ajv": "^8",
+    "yaml": "^2"
+  },
+  "overrides": { "@lily-on-eink/core": "$@lily-on-eink/core" }
+}

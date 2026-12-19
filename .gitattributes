@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.ly text eol=lf
+*.ily text eol=lf
+*.pdf binary
+*.png binary
+*.jpg binary
