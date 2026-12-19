@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Kadenzen entry",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["epoch", "composer", "piece", "instrument", "bars", "original_key", "types", "analysis", "source"],
+  "properties": {
+    "epoch": { "enum": ["barock", "klassik", "romantik", "spaetromantik", "moderne"] },
+    "composer": { "type": "string", "minLength": 1 },
+    "piece": { "type": "string", "minLength": 1 },
+    "instrument": { "enum": ["orgel", "klavier"] },
+    "bars": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["from", "to"],
+      "properties": {
+        "from": { "type": "integer", "minimum": 1 },
+        "to": { "type": "integer", "minimum": 1 },
+        "upbeat": { "type": "boolean" }
+      }
+    },
+    "original_key": {
+      "enum": [
+        "c-dur", "g-dur", "d-dur", "a-dur", "e-dur", "h-dur", "fis-dur", "cis-dur", "f-dur", "b-dur", "es-dur", "as-dur", "des-dur", "ges-dur", "ces-dur",
+        "a-moll", "e-moll", "h-moll", "fis-moll", "cis-moll", "gis-moll", "dis-moll", "ais-moll", "d-moll", "g-moll", "c-moll", "f-moll", "b-moll", "es-moll", "as-moll"
+      ]
+    },
+    "types": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "ganzschluss", "halbschluss", "trugschluss", "plagalschluss", "phrygischer-halbschluss", "neapolitaner",
+          "uebermaessiger-sextakkord", "quartsextvorhalt", "vorhalt", "zwischendominante", "sequenz", "orgelpunkt", "chromatik", "modulation"
+        ]
+      }
+    },
+    "analysis": { "type": "string", "minLength": 1 },
+    "source": { "type": "string", "minLength": 1 },
+    "issue": { "type": "integer", "minimum": 1 },
+    "simplified": { "type": "boolean" },
+    "order": { "type": "integer", "minimum": 1 }
+  }
+}

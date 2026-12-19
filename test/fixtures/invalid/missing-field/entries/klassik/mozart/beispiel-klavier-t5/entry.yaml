@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=../../../../../../../schema/entry.schema.json
+epoch: klassik
+composer: Wolfgang Amadeus Mozart
+piece: Beispiel für Tests
+instrument: klavier
+bars: { from: 5, to: 6 }
+original_key: es-dur
+types: [ganzschluss, quartsextvorhalt]
+source: erfunden für die Tests
