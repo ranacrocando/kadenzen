@@ -78,7 +78,7 @@ test('rule 4: no-derivatives and unknown need license_decision', () => {
   for (const src of ['cc-by-nd-3.0', 'cc-by-nd-4.0', 'cc-by-nc-nd-3.0', 'cc-by-nc-nd-4.0', 'unknown']) {
     const errors = checkLicences(meta(src, 'cc-by-nc-4.0'));
     assert.equal(errors.length, 1, src);
-    assert.ok(errors[0].includes('license_decision'), errors[0]);
+    assert.ok(errors[0].includes('forbids derivatives or is unknown'), errors[0]);
     assert.deepEqual(checkLicences(meta(src, 'cc-by-nc-4.0', { license_decision: 'frei' })), [], src);
   }
 });
@@ -111,7 +111,7 @@ test('matrix: every source licence class against entry licences', () => {
         if (sa.includes(src) && lic !== src) expected.push('share-alike');
         if (src.includes('-nc-') && !src.includes('-sa-') && !lic.includes('-nc-')) expected.push('non-commercial');
         if ((nd.includes(src) || ncNd.includes(src) || src === 'unknown') && decision === undefined) {
-          expected.push('license_decision');
+          expected.push('forbids derivatives or is unknown');
         }
         const errors = checkLicences(m);
         const label = `${src} / ${lic} / decision=${decision}`;
@@ -128,16 +128,19 @@ test('nc-nd source with a non-nc entry licence is an error even with license_dec
   assert.ok(errors[0].includes('non-commercial'), errors[0]);
 });
 
-test('license_decision error says the owner must decide and state it', () => {
-  const [e] = checkLicences(meta('unknown', 'cc-by-nc-4.0'));
-  assert.ok(!/then add license_decision/.test(e), e);
-  assert.match(e, /owner must decide and state/);
+test('the no-derivatives and unknown error does not name the field that turns the check green', () => {
+  for (const src of ['cc-by-nd-4.0', 'unknown']) {
+    const [e] = checkLicences(meta(src, 'cc-by-nc-4.0'));
+    assert.ok(!/license_decision/.test(e), e);
+    assert.match(e, /forbids derivatives or is unknown/);
+    assert.match(e, /owner must decide whether the excerpt may be published/);
+  }
 });
 
 test('a blank license_decision does not count as a decision', () => {
   for (const blank of ['', ' ', '  \n\t ']) {
     const errors = checkLicences(meta('unknown', 'cc-by-nc-4.0', { license_decision: blank }));
     assert.equal(errors.length, 1, JSON.stringify(blank));
-    assert.ok(errors[0].includes('license_decision'));
+    assert.ok(errors[0].includes('forbids derivatives or is unknown'));
   }
 });
