@@ -103,3 +103,38 @@ Log is the normal success log, nothing about embedding. No workaround built.
 - The language stays active in a second file included later without `\language`: `more = { c'1 es'1 fis'1 }` compiles
   without warnings; `more = { ees'1 }` fails with "not a note name: ees".
 - Before the include, English names still apply (`\score { { ees'1 } }` then the include compiles).
+
+## 10. `\tocItem` inside `\bookpart`s: outline entries exist, their titles are empty
+
+Source (three book parts, as in item 5 but with outline in focus):
+```
+\version "2.26.0"
+\bookpart { \markup { Front } \markuplist \table-of-contents }
+\bookpart { \score { { \tocItem \markup "Two" c'1 } } }
+\bookpart { \score { { \tocItem \markup "Three" \label #'third c'1 } } }
+```
+Result: no errors or warnings, 3 pages. The PDF has `/Outlines` with two entries (`/Count -2`), each with a `/Dest` on the
+right page (parts 2 and 3). **But every `/Title` is empty: `/Title ()`.** The table of contents markup lists "Two 2" and
+"Three 3" with the right text and page numbers (viewed as PNG). Same empty titles for: `\tocItem` as a markup before the
+score inside the book part; one single `\bookpart` holding the table of contents and two scores; an explicit `\book`
+around the book parts; the table of contents at top level followed by book parts. Titles are present only when the file
+has no `\bookpart` at all (item 3, and the same source with `\markuplist \table-of-contents` first and two scores:
+`/Title (Alpha)`, `/Title (Beta)`). Without a table of contents and without book parts they are empty too (a single score
+with `\tocItem`). So with book parts, the outline is not usable as a table of contents. Measured; the cause was not
+investigated.
+
+## 11. `\label` and `\page-ref` across `\bookpart`s
+
+Source: item 5 with an added fourth book part `\bookpart { \markup { Third on page \page-ref #'third "0" "?" } }` and
+the `\label` in the score music of part 3. Result: PNG shows "Third on page 3" (correct) and the table of contents shows
+"Two 2", "Three 3" (correct). No warnings.
+
+## 12. Assignments and includes between `\bookpart`s
+
+Source: `\bookpart { \markup { front } }`, then at top level `foo = { c'1 }`, `\include "inc.ly"` (defines `incv`),
+`bar = \incv`, then `\bookpart { \score { \foo } \score { \bar } }`, then `foo = { d'1 e'1 }`, then
+`\bookpart { \score { \foo } }`. Result: 3 pages, no errors or warnings. Top-level assignments and includes between book
+parts work, and a later assignment affects only the book parts after it (the first part was not re-read; page count and
+absence of warnings only, music not compared). An assignment inside `\bookpart` is a syntax error
+(`\bookpart { foo = { c'1 } \score { \foo } }` gives "syntax error, unexpected SYMBOL", "unknown command: `\foo'",
+and no PDF).
