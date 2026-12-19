@@ -1,5 +1,5 @@
 % Erfundenes Beispiel für die Tests
-% Lizenz: cc-by-sa-4.0
+% Lizenz: cc-by-nc-4.0
 \version "2.26.0"
 \language "deutsch"
 upper = { \clef treble \key c \major \time 4/4 <e' g' c''>2 <d' f' h'>2 | <c' e' c''>1 | }

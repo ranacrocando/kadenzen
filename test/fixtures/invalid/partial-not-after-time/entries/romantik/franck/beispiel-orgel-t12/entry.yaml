@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=../../../../../../../../schema/entry.schema.json
+epoch: romantik
+composer: César Franck
+piece: Beispiel "mit Pedal"
+instrument: orgel
+bars: { from: 12, to: 13, upbeat: true }
+original_key: a-moll
+types: [ganzschluss]
+analysis: Dominante mit Durterz über dem Pedalton e, Auflösung in die Tonika.
+source: { edition: "Testausgabe, Musterverlag 2007", imslp: "https://imslp.org/wiki/Beispiel", imslp_file: 123456, license: cc-by-sa-4.0 }
+license: cc-by-sa-4.0
+attribution: "Nach der Ausgabe von M. Muster, Musterverlag 2007 (IMSLP #123456)"
+issue: 1

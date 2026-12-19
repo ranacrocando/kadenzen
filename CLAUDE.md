@@ -33,6 +33,11 @@ Entries are requested as issues in the private repository `ranacrocando/kadenzen
 10. If a photo is unreadable, comment on the intake issue what is missing, add the label `needs-photo` and skip it, so that the owner can send a better photo.
 11. After the merge, close the intake issue with a comment linking the pull request, so that the request is visibly done.
 
+## Switches the owner alone may set
+
+- Never add `license_decision` to an entry, and never set `simplified: true`, unless the owner has stated that decision in their own words for that entry. Quote the owner's words in the pull request. Both fields switch a check off (the licence rule for no-derivatives and unknown sources, and the comparison of the normalized passage with the original), so an assistant that sets them itself would turn a failing check green without anyone having decided anything.
+- When a check fails, fix the entry or ask the owner. Never switch the check off, and never edit the checks, the schema or the fixtures to make an entry pass.
+
 ## Entry format
 
 The format is specified in `docs/superpowers/specs/2026-12-19-cadence-collection-design.md`, sections 3.1 to 3.5. Watch these traps:

@@ -57,7 +57,7 @@
     },
     "license": { "enum": ["cc0-1.0", "cc-by-3.0", "cc-by-4.0", "cc-by-sa-3.0", "cc-by-sa-4.0", "cc-by-nc-3.0", "cc-by-nc-4.0", "cc-by-nc-sa-3.0", "cc-by-nc-sa-4.0"] },
     "attribution": { "type": "string", "minLength": 1, "pattern": "^[^\\r\\n]+$" },
-    "license_decision": { "type": "string", "minLength": 1 },
+    "license_decision": { "type": "string", "minLength": 1, "pattern": "\\S" },
     "issue": { "type": "integer", "minimum": 1 },
     "simplified": { "type": "boolean" },
     "order": { "type": "integer", "minimum": 1 }

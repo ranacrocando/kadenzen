@@ -21,7 +21,7 @@ test('bar check warns', async () => {
 
 test('syntax error', async () => {
   const r = await run('\\version "2.26.0" { c\'1 ');
-  assert.ok(r.pdf === undefined || r.errors.length > 0);
+  assert.ok(r.errors.length > 0, JSON.stringify(r));
 });
 
 test('log output', async () => {

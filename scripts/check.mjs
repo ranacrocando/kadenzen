@@ -1,7 +1,7 @@
 import { existsSync, statSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadEntries } from './lib/entries.mjs';
+import { loadEntries, checkEntriesTree } from './lib/entries.mjs';
 import { checkEntryMusic } from './lib/compare.mjs';
 import { disposeEngine } from './lib/engine.mjs';
 
@@ -13,7 +13,7 @@ export async function runChecks(rootDir) {
     throw new Error(`not a directory: ${rootDir}`);
   }
   const entries = loadEntries(rootDir);
-  const errors = [];
+  const errors = checkEntriesTree(rootDir); // also reported when there are no entries
   try {
     for (const entry of entries) {
       if (entry.errors.length) errors.push(...entry.errors);

@@ -47,19 +47,21 @@ export function checkLicences(meta) {
   if (!isString(src)) return errors;
   const entry = meta.license;
 
+  // The rules are independent: a source licence can fall under more than one of them.
   if (src.includes('-sa-')) {
     if (isString(entry) && entry !== src) {
       errors.push(`source licence ${src} is share-alike: license must be ${src}, found ${entry}`);
     }
-  } else if (src.includes('-nd-') || src === 'unknown') {
-    if (meta.license_decision === undefined) {
-      errors.push(
-        `source licence ${src} needs the owner's decision: the owner must decide, then add license_decision`,
-      );
-    }
   } else if (src.includes('-nc-')) {
     if (isString(entry) && !entry.includes('-nc-')) {
       errors.push(`source licence ${src} is non-commercial: license must contain -nc-, found ${entry}`);
+    }
+  }
+  if (src.includes('-nd-') || src === 'unknown') {
+    if (!isString(meta.license_decision) || meta.license_decision.trim() === '') {
+      errors.push(
+        `source licence ${src} forbids derivatives or is unknown: the owner must decide whether the excerpt may be published`,
+      );
     }
   }
   return errors;

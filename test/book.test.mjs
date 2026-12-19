@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadEntries } from '../scripts/lib/entries.mjs';
 import { runLily, disposeEngine } from '../scripts/lib/engine.mjs';
-import { bookSource, CADENCE_TYPE_NAMES } from '../scripts/lib/book.mjs';
+import { bookSource, CADENCE_TYPE_NAMES, EPOCH_NAMES, INSTRUMENT_NAMES } from '../scripts/lib/book.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const valid = join(root, 'test', 'fixtures', 'valid');
@@ -79,6 +79,23 @@ test('fixture book builds', { timeout: TIMEOUT }, async () => {
   assert.equal(latin1(r.pdf.slice(0, 4)), '%PDF');
   assert.ok(latin1(r.pdf).includes('/Outlines'));
   assert.ok(pageCount(r.pdf) >= 7, `pages: ${pageCount(r.pdf)}`);
+
+  // Each entry's attribution sits in that entry's own book part, and the index points to its own label.
+  const entries = loadEntries(valid);
+  const main = files[0].content;
+  const parts = main.split(/^\\bookpart \{/m);
+  entries.forEach((e, i) => {
+    const label = `kdzentry${i + 1}`;
+    const own = parts.filter((p) => p.includes(`\\label #'${label} `));
+    assert.equal(own.length, 1, `label ${label} must be in exactly one book part`);
+    assert.ok(own[0].includes(e.meta.attribution.replace(/"/g, '\\"')), `attribution of ${e.dir} not in its part`);
+    for (const other of entries.filter((x) => x !== e)) {
+      assert.ok(!own[0].includes(other.meta.attribution), `part of ${e.dir} holds the attribution of ${other.dir}`);
+    }
+    const indexLines = main.split('\n').filter((l) => l.includes(`\\page-ref #'${label} `));
+    assert.ok(indexLines.length >= e.meta.types.length, `index lacks references to ${label}`);
+    assert.ok(indexLines.every((l) => l.includes(e.meta.piece.replace(/"/g, '\\"'))), `index line of ${label} names another entry`);
+  });
 });
 
 test(
@@ -117,4 +134,24 @@ test('build.mjs on the real, empty collection', { timeout: TIMEOUT }, async () =
   const r = await build();
   assert.equal(r.code, 0, r.stdout + r.stderr);
   assert.ok(statSync(outPdf).size > 0);
+});
+
+test('a display name exists for every epoch and instrument in the schema', () => {
+  const schema = JSON.parse(readFileSync(join(root, 'schema', 'entry.schema.json'), 'utf8'));
+  const epochs = schema.properties.epoch.enum;
+  const instruments = schema.properties.instrument.enum;
+  for (const e of epochs) assert.ok(EPOCH_NAMES[e], `no name for epoch ${e}`);
+  for (const i of instruments) assert.ok(INSTRUMENT_NAMES[i], `no name for instrument ${i}`);
+  assert.deepEqual(Object.keys(EPOCH_NAMES).sort(), [...epochs].sort());
+  assert.deepEqual(Object.keys(INSTRUMENT_NAMES).sort(), [...instruments].sort());
+});
+
+test('bookSource throws a clear error for a missing display name', () => {
+  const [first] = loadEntries(valid);
+  const withMeta = (patch) => [{ ...first, meta: { ...first.meta, ...patch } }];
+  assert.throws(() => bookSource(withMeta({ epoch: 'neuzeit' }), valid, { date: DATE }), /epoch.*neuzeit/);
+  assert.throws(() => bookSource(withMeta({ instrument: 'harfe' }), valid, { date: DATE }), /instrument.*harfe/);
+  assert.throws(() => bookSource(withMeta({ types: ['zzz'] }), valid, { date: DATE }), /cadence type.*zzz/);
+  assert.throws(() => bookSource(withMeta({ license: 'nope' }), valid, { date: DATE }), /licen[cs]e.*nope/);
+  assert.throws(() => bookSource(withMeta({ source: { ...first.meta.source, license: 'nope' } }), valid, { date: DATE }), /licen[cs]e.*nope/);
 });

@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadEntries } from '../scripts/lib/entries.mjs';
 import { disposeEngine } from '../scripts/lib/engine.mjs';
-import { parseDump, checkBars, compareNotes, checkEntryMusic, checkEntryTexts } from '../scripts/lib/compare.mjs';
+import { parseDump, checkBars, compareNotes, checkEntryMusic, checkEntryTexts, dumpSource, runCheck } from '../scripts/lib/compare.mjs';
 
 after(() => disposeEngine());
 
@@ -405,4 +405,61 @@ test('valid-minor with one wrong note in the transposed original is an error', a
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+// ---- Scheme in entry files cannot switch the comparison off ----
+
+const MOZART = 'entries/klassik/mozart/beispiel-klavier-t5';
+const PAYLOAD = "\\override NoteHead.details = #'((a . %)) #(set! kdz:ignored-music (append '(NoteEvent EventChord) kdz:ignored-music))";
+const withPayload = (text) => text.replace(/^(upper = \{ \\clef treble \\key [a-z]+ \\major \\time 4\/4)/m, `$1 ${PAYLOAD}`);
+const WRONG_BASS = (text) => text.replace('g,2 g,2', 'a,2 g,2');
+
+test('bypass 1 in both files and a wrong bass note fails checkEntryMusic', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kdz-'));
+  try {
+    cpSync(root('valid'), dir, { recursive: true });
+    for (const kind of ['normalized', 'original']) {
+      const f = join(dir, MOZART, `${kind}.ly`);
+      let text = readFileSync(f, 'utf8');
+      const before = text;
+      text = text.replace(/^(upper = \{ \\clef treble \\key [a-z]+ \\major \\time 4\/4)/m, `$1 ${PAYLOAD}`);
+      assert.notEqual(text, before);
+      if (kind === 'normalized') {
+        const wrong = WRONG_BASS(text);
+        assert.notEqual(wrong, text);
+        text = wrong;
+      }
+      writeFileSync(f, text);
+    }
+    const errors = await checkEntryMusic(dir, loadEntries(dir).find((e) => e.dir.includes('mozart')));
+    assert.ok(errors.some((e) => /Scheme/.test(e)), JSON.stringify(errors));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('the check file includes the entry file before dump.ily', () => {
+  const src = dumpSource('normalized', 'entry.ly', ['upper', 'lower'], 'c-dur');
+  const lines = src.split('\n');
+  assert.equal(lines[0], '\\version "2.26.0"');
+  const entryAt = lines.indexOf('\\include "entry.ly"');
+  const dumpAt = lines.indexOf('\\include "dump.ily"');
+  assert.ok(entryAt > 0 && dumpAt > entryAt, src);
+  assert.ok(lines.findIndex((l) => l.startsWith('#(kdz:dump')) > dumpAt, src);
+});
+
+test('the payload of bypass 1 does not hide a wrong note, even without the scanner', async () => {
+  const dir = root('valid');
+  const entry = loadEntries(dir).find((e) => e.dir.includes('mozart'));
+  const base = readFileSync(join(dir, entry.dir, 'normalized.ly'), 'utf8');
+  const orig = readFileSync(join(dir, entry.dir, 'original.ly'), 'utf8');
+  const run = (await import('../scripts/lib/engine.mjs')).runLily;
+  const dumps = {};
+  for (const [kind, text] of [['normalized', WRONG_BASS(withPayload(base))], ['original', withPayload(orig)]]) {
+    assert.ok(text.includes('kdz:ignored-music'), kind);
+    const vars = kind === 'normalized' ? ['upper', 'lower', 'figuredBass', 'numerals'] : ['upper', 'lower'];
+    dumps[kind] = (await runCheck(entry, kind, text, vars, run)).dump;
+  }
+  const errors = compareNotes(dumps.normalized, dumps.original);
+  assert.ok(errors.some((e) => /lower, event/.test(e)), JSON.stringify(errors));
 });
