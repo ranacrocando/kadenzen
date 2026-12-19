@@ -25,7 +25,7 @@ jobs:
       - run: npm test
       - run: npm run check
       - run: npm run build
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: kadenzen-kobo-sage, path: out/kadenzen-kobo-sage.pdf, if-no-files-found: error }
   release:
     if: github.event_name == 'push'
