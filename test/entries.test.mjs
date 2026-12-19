@@ -42,6 +42,7 @@ const cases = {
   'licence-missing': ['license'],
   'attribution-comment-missing': ['normalized.ly', 'Erfundenes Beispiel für die Tests'],
   'licence-comment-differs': ['original.ly', 'Lizenz'],
+  'licence-nc-nd-not-nc': ['non-commercial'],
 };
 
 for (const [name, needles] of Object.entries(cases)) {
@@ -64,7 +65,7 @@ test('valid-no-derivatives passes with a license_decision', () => {
 });
 
 test('licence fixtures fail for their own reason only', () => {
-  for (const name of ['licence-sharealike-mismatch', 'licence-noncommercial-dropped', 'licence-no-derivatives', 'licence-unknown', 'licence-imslp-without-file', 'licence-missing', 'attribution-comment-missing', 'licence-comment-differs']) {
+  for (const name of ['licence-sharealike-mismatch', 'licence-noncommercial-dropped', 'licence-no-derivatives', 'licence-unknown', 'licence-nc-nd-not-nc', 'licence-imslp-without-file', 'licence-missing', 'attribution-comment-missing', 'licence-comment-differs']) {
     const [e] = loadEntries(root(`invalid/${name}`));
     assert.equal(e.errors.length, 1, `${name}: ${JSON.stringify(e.errors)}`);
   }

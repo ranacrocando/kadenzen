@@ -94,3 +94,42 @@ test('missing or malformed fields give no licence error of their own', () => {
   assert.deepEqual(checkLicences({ source: 'text', license: 'cc-by-4.0' }), []);
   assert.deepEqual(checkLicences({ source: { license: 'cc-by-sa-4.0' } }), []);
 });
+
+test('matrix: every source licence class against entry licences', () => {
+  const sa = ['cc-by-sa-3.0', 'cc-by-sa-4.0', 'cc-by-nc-sa-3.0', 'cc-by-nc-sa-4.0'];
+  const ncOnly = ['cc-by-nc-3.0', 'cc-by-nc-4.0'];
+  const nd = ['cc-by-nd-3.0', 'cc-by-nd-4.0'];
+  const ncNd = ['cc-by-nc-nd-3.0', 'cc-by-nc-nd-4.0'];
+  const others = ['public-domain', 'cc0-1.0', 'cc-by-3.0', 'cc-by-4.0', 'all-rights-reserved'];
+  const all = [...sa, ...ncOnly, ...nd, ...ncNd, ...others, 'unknown'];
+  assert.deepEqual([...all].sort(), [...sourceIds].sort(), 'matrix covers the schema list');
+  for (const src of all) {
+    for (const lic of entryIds) {
+      for (const decision of [undefined, 'frei']) {
+        const m = meta(src, lic, decision === undefined ? {} : { license_decision: decision });
+        const expected = [];
+        if (sa.includes(src) && lic !== src) expected.push('share-alike');
+        if (src.includes('-nc-') && !src.includes('-sa-') && !lic.includes('-nc-')) expected.push('non-commercial');
+        if ((nd.includes(src) || ncNd.includes(src) || src === 'unknown') && decision === undefined) {
+          expected.push('license_decision');
+        }
+        const errors = checkLicences(m);
+        const label = `${src} / ${lic} / decision=${decision}`;
+        assert.equal(errors.length, expected.length, `${label}: ${JSON.stringify(errors)}`);
+        for (const word of expected) assert.ok(errors.some((e) => e.includes(word)), `${label}: ${word}`);
+      }
+    }
+  }
+});
+
+test('nc-nd source with a non-nc entry licence is an error even with license_decision', () => {
+  const errors = checkLicences(meta('cc-by-nc-nd-4.0', 'cc-by-sa-4.0', { license_decision: 'x' }));
+  assert.equal(errors.length, 1);
+  assert.ok(errors[0].includes('non-commercial'), errors[0]);
+});
+
+test('license_decision error says the owner must decide and state it', () => {
+  const [e] = checkLicences(meta('unknown', 'cc-by-nc-4.0'));
+  assert.ok(!/then add license_decision/.test(e), e);
+  assert.match(e, /owner must decide and state/);
+});
