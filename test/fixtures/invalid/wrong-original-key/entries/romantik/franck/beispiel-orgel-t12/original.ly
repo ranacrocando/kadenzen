@@ -1,0 +1,5 @@
+\version "2.26.0"
+\language "deutsch"
+upper = { \clef treble \key a \major \time 3/4 \partial 4 e''4 | <c'' e''>2 <h' d''>4 | <a' c''>2. | }
+lower = { \clef bass \key a \major \time 3/4 \partial 4 r4 | <a c'>2 <gis h>4 | <a c'>2. | }
+pedal = { \clef bass \key a \major \time 3/4 \partial 4 r4 | a,2 e,4 | a,2. | }
