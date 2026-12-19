@@ -8,7 +8,7 @@ A request is opened as an issue in the private intake repository `ranacrocando/k
 
 ## The PDF
 
-The current book is the asset of the release `book`: <https://github.com/ranacrocando/kadenzen/releases/tag/book>. It is replaced on every merge to `main`. To read it on a Kobo, connect the Kobo to the computer over USB and copy `kadenzen-kobo-sage.pdf` into the Kobo's drive.
+The book is attached to each release: <https://github.com/ranacrocando/kadenzen/releases>. The newest one is always at <https://github.com/ranacrocando/kadenzen/releases/latest/download/kadenzen-kobo-sage.pdf>. Releases are cut manually by the owner and use semantic versions (`vMAJOR.MINOR.PATCH`); the version is printed on the title page. To read it on a Kobo, connect the Kobo to the computer over USB and copy `kadenzen-kobo-sage.pdf` into the Kobo's drive.
 
 ## Commands
 

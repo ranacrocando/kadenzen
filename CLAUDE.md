@@ -12,6 +12,18 @@
 - Always squash: `gh pr merge <n> --squash --delete-branch`. Never use a merge commit, a rebase merge or `--admin`, because the ruleset and the linear history depend on it.
 - Pushing to a branch needs no reviewer.
 
+## Releases
+
+- Create a release only when the owner asks for one, because a release is a published edition of the book and the owner decides when it is ready.
+- Name versions `vMAJOR.MINOR.PATCH`, because the workflow rejects any other tag and the title page prints the version:
+  - MAJOR when the entry format or the book changes in a way that breaks existing entries or tools;
+  - MINOR for new entries or new features of the checks or the book;
+  - PATCH for corrections to existing entries, fixes and dependency updates.
+- Confirm that `main` is green (`gh run list -R ranacrocando/kadenzen --branch main --limit 1`), because the release builds the tagged commit and a red `main` would publish a broken book.
+- Create the release from `main`: `gh release create vX.Y.Z -R ranacrocando/kadenzen --target main --title vX.Y.Z --generate-notes`.
+- Never move or reuse a tag, because readers and links rely on a version always meaning the same book.
+- After creating the release, watch the workflow run (`gh run watch -R ranacrocando/kadenzen`) and confirm that `kadenzen-kobo-sage.pdf` is attached to the release (`gh release view vX.Y.Z -R ranacrocando/kadenzen`), because the upload happens in CI and may fail after the release exists.
+
 ## Photos
 
 - Never commit, attach or link photos or scans from intake issues in this public repository, because the printed editions may be protected by copyright.
