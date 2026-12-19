@@ -7,9 +7,9 @@ bars: { from: 45, to: 48, upbeat: true }
 original_key: g-dur
 types: [zwischendominante, ganzschluss]
 analysis: >-
-  Ausweichung in die Dominante: V, deren eigene Dominante mit erhöhter Terz, wieder V.
-  Dann tritt im Bass die 4. Stufe als Septime der Dominante ein (Sekundakkord) und führt nach I6 zurück.
-  Der Bass steigt stufenweise ab und schließt über V in die Tonika.
+  Die Dominante wird durch ihre eigene Dominante mit erhöhter Terz bestätigt (V, V/V, V).
+  Dann tritt im Bass die 4. Stufe als Septime der Dominante ein (Sekundakkord) und führt nach I6 zurück, es folgt IV.
+  Der Bass steigt stufenweise ab; über der 2. und 7. Stufe steht die Dominante ohne Grundton, dann V und Schluss in die Tonika.
 source:
   edition: "Pierre Gouin (Hrsg.), Montréal: Les Éditions Outremontaises, 2007"
   imslp: "https://imslp.org/wiki/Livre_de_No%C3%ABls%2C_Op.2_(Daquin%2C_Louis-Claude)"
