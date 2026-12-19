@@ -254,3 +254,59 @@ test('redefining a comparison helper with Scheme after \\time fails checkSource'
   const r = checkSource(text, 'normalized', 'es-dur');
   assert.ok(r.errors.some((e) => /Scheme/.test(e)), JSON.stringify(r.errors));
 });
+
+// ---- string-aware comment stripping and brace scanning ----
+
+const HEAD3 = `\\version "${LILYPOND_VERSION}"\n\\language "deutsch"\n`;
+const LOWER = "lower = { \\clef bass \\key c \\major \\time 4/4 c1 }\n";
+const FIG = 'figuredBass = \\figuremode { s1 }\n';
+
+test('a % inside a string does not hide text after it on the line', () => {
+  const text = `${HEAD3}upper = { \\clef treble \\key c \\major \\time 4/4 c'1^"%" } \\header { title = "x" } lower = { \\clef bass \\key c \\major \\time 4/4 c1 }\n${FIG}`;
+  const r = checkSource(text, 'normalized', 'c-dur');
+  assert.ok(hasError(r, '\\header'), JSON.stringify(r.errors));
+});
+
+test('a % inside a string does not hide a following top-level variable', () => {
+  const text = `${HEAD3}upper = { \\clef treble \\key c \\major \\time 4/4 c'1^"%" }\n${LOWER}${FIG}`;
+  const r = checkSource(text, 'normalized', 'c-dur');
+  assert.deepEqual(r.errors, []);
+  assert.deepEqual(r.variables, ['upper', 'lower', 'figuredBass']);
+});
+
+test('an escaped quote does not end the string', () => {
+  const text = `${HEAD3}upper = { \\clef treble \\key c \\major \\time 4/4 c'1^"a\\"%b" } \\paper { } \n${LOWER}${FIG}`;
+  assert.ok(hasError(checkSource(text, 'normalized', 'c-dur'), '\\paper'));
+});
+
+test('braces inside strings do not count', () => {
+  const text = `${HEAD3}upper = { \\clef treble \\key c \\major \\time 4/4 c'1^"}}" }\n${LOWER}${FIG}`;
+  assert.deepEqual(checkSource(text, 'normalized', 'c-dur').errors, []);
+  const open = `${HEAD3}upper = { \\clef treble \\key c \\major \\time 4/4 c'1^"{" }\n${LOWER}${FIG}`;
+  assert.deepEqual(checkSource(open, 'normalized', 'c-dur').errors, []);
+});
+
+test('a block comment containing a quote does not break stripping', () => {
+  const text = `${HEAD3}%{ it's "quoted %}\nupper = { \\clef treble \\key c \\major \\time 4/4 c'1 }\n${LOWER}${FIG}% a " quote in a line comment\n`;
+  const r = checkSource(text, 'normalized', 'c-dur');
+  assert.deepEqual(r.errors, []);
+  assert.deepEqual(r.variables, ['upper', 'lower', 'figuredBass']);
+});
+
+test('a block comment keeps the line numbers', () => {
+  const text = `${HEAD3}%{ a\n"b\n%}\nupper = { \\clef treble \\key c \\major \\time 4/4 c'1 }\n${LOWER}${FIG}c'4\n`;
+  const r = checkSource(text, 'normalized', 'c-dur');
+  assert.ok(r.errors.some((e) => /^line 9:/.test(e)), JSON.stringify(r.errors));
+});
+
+test('an unclosed string or block comment is an error', () => {
+  const s = checkSource(`${HEAD3}upper = { c'1^"abc }\n`, 'normalized', 'c-dur');
+  assert.ok(s.errors.some((e) => /^line 3: this string is never closed/.test(e)), JSON.stringify(s.errors));
+  const b = checkSource(`${HEAD3}%{ never closed\nupper = { }\n`, 'normalized', 'c-dur');
+  assert.ok(b.errors.some((e) => /^line 3: this block comment is never closed/.test(e)), JSON.stringify(b.errors));
+});
+
+test('a variable-looking line inside a string is not a variable', () => {
+  const text = `${HEAD3}upper = { \\clef treble \\key c \\major \\time 4/4 c'1^"x\nmelody = y" }\n${LOWER}${FIG}`;
+  assert.ok(!checkSource(text, 'normalized', 'c-dur').variables.includes('melody'));
+});

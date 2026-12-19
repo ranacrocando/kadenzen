@@ -7,9 +7,56 @@ const FORBIDDEN = ['score', 'bookpart', 'book', 'paper', 'layout', 'header', 'in
 
 const collapse = (s) => s.replace(/\s+/g, ' ').trim();
 
+/**
+ * Removes comments, reading double-quoted strings (with \\" escapes) so that a % inside a string
+ * does not start a comment. Block comments keep their line breaks so that line numbers stay true;
+ * the text of a line comment is removed up to its line break.
+ * @returns {{text: string, errors: string[]}}  errors for a block comment or string that never ends
+ */
 function stripComments(text) {
-  // Block comments keep their line breaks so that line numbers stay true.
-  return text.replace(/%\{[\s\S]*?%\}/g, (m) => m.replace(/[^\n]/g, ' ')).replace(/%[^\n]*/g, '');
+  const errors = [];
+  let out = '';
+  let line = 1;
+  let i = 0;
+  while (i < text.length) {
+    const c = text[i];
+    if (c === '"') {
+      const start = line;
+      let j = i + 1;
+      let closed = false;
+      while (j < text.length) {
+        if (text[j] === '\\') {
+          if (text[j + 1] === '\n') line++;
+          j += 2;
+          continue;
+        }
+        if (text[j] === '\n') line++;
+        if (text[j] === '"') {
+          closed = true;
+          break;
+        }
+        j++;
+      }
+      if (!closed) errors.push(`line ${start}: this string is never closed`);
+      out += text.slice(i, Math.min(j + 1, text.length));
+      i = j + 1;
+    } else if (c === '%' && text[i + 1] === '{') {
+      const end = text.indexOf('%}', i + 2);
+      const stop = end < 0 ? text.length : end + 2;
+      if (end < 0) errors.push(`line ${line}: this block comment is never closed`);
+      const block = text.slice(i, stop);
+      out += block.replace(/[^\n]/g, ' ');
+      line += (block.match(/\n/g) ?? []).length;
+      i = stop;
+    } else if (c === '%') {
+      while (i < text.length && text[i] !== '\n') i++;
+    } else {
+      if (c === '\n') line++;
+      out += c;
+      i++;
+    }
+  }
+  return { text: out, errors };
 }
 
 /** Same length as src, line breaks kept; everything between the quotes of a string becomes a blank. */
@@ -85,6 +132,7 @@ const RHS_WORDS = /^(?:\s*\\[a-zA-Z]+)*\s*$/;
  */
 function scanTopLevel(src) {
   const depthAt = new Array(src.length + 1).fill(0);
+  const stringAt = new Array(src.length + 1).fill(false); // true for every character inside a string
   const errors = [];
   let depth = 0;
   const openedAt = []; // line of every { that is still open
@@ -107,14 +155,19 @@ function scanTopLevel(src) {
   for (let i = 0; i < src.length; i++) {
     const c = src[i];
     depthAt[i] = depth;
+    stringAt[i] = inString;
     if (c === '\n') {
       endLine();
       line++;
       continue;
     }
     if (inString) {
-      if (c === '\\') i++;
-      else if (c === '"') inString = false;
+      if (c === '\\') {
+        i++;
+        depthAt[i] = depth;
+        stringAt[i] = true;
+        if (src[i] === '\n') line++;
+      } else if (c === '"') inString = false;
       if (depth === 0) outside += c;
       continue;
     }
@@ -134,7 +187,7 @@ function scanTopLevel(src) {
   }
   endLine();
   for (const at of openedAt) errors.push(`line ${at}: this { is never closed`);
-  return { depthAt, errors };
+  return { depthAt, stringAt, errors };
 }
 
 /**
@@ -146,7 +199,9 @@ function scanTopLevel(src) {
  */
 export function checkSource(text, kind, originalKey) {
   const errors = [];
-  const src = stripComments(text).replace(/\r\n?/g, '\n');
+  const stripped = stripComments(text.replace(/\r\n?/g, '\n'));
+  const src = stripped.text;
+  errors.push(...stripped.errors);
   const lines = src.split('\n').filter((l) => l.trim() !== '');
 
   if (collapse(lines[0] ?? '') !== `\\version "${LILYPOND_VERSION}"`) {
@@ -169,11 +224,11 @@ export function checkSource(text, kind, originalKey) {
 
   // Top-level structure: braces are counted, `<<` and `>>` are neutral. Outside all braces the file
   // may only hold the \version line, the \language line and assignments that start in column 0.
-  const { depthAt, errors: structure } = scanTopLevel(src);
+  const { depthAt, stringAt, errors: structure } = scanTopLevel(src);
   errors.push(...structure);
 
   const found = [...src.matchAll(/^([a-zA-Z]+)\s*=/gm)]
-    .filter((m) => depthAt[m.index] === 0)
+    .filter((m) => depthAt[m.index] === 0 && !stringAt[m.index])
     .map((m) => ({ name: m[1], start: m.index + m[0].length, begin: m.index }));
   const variables = found.map((v) => v.name);
   const blocks = new Map();
