@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=../../../../schema/entry.schema.json
+epoch: romantik
+composer: César Franck
+piece: "Pièces posthumes: 29. Prélude pour l'Ave Maris Stella (2)"
+instrument: orgel
+bars: { from: 1, to: 2 }
+original_key: d-dur
+types: [ganzschluss]
+analysis: >-
+  Eröffnung von der Tonika zur Tonika. Über dem liegenden Grundton steigt der Tenor zur Oktave.
+  Dann wird der Basston zur Septime eines Septakkords der II. Stufe (Sekundakkord), geht einen Halbton
+  abwärts in die Terz der Dominante (V6) und kehrt zum Grundton zurück.
+source:
+  edition: "Pierre Gouin (Hrsg.), Montréal: Les Éditions Outremontaises, 2010"
+  imslp: "https://imslp.org/wiki/Pi%C3%A8ces_posthumes_(Franck,_C%C3%A9sar)"
+  imslp_file: 500093
+  license: cc-by-sa-4.0
+license: cc-by-sa-4.0
+attribution: "Nach der Ausgabe von Pierre Gouin, Les Éditions Outremontaises, Montréal 2010 (IMSLP #500093)"

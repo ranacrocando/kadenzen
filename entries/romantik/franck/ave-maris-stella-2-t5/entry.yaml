@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=../../../../schema/entry.schema.json
+epoch: romantik
+composer: César Franck
+piece: "Pièces posthumes: 29. Prélude pour l'Ave Maris Stella (2)"
+instrument: orgel
+bars: { from: 5, to: 6 }
+original_key: d-dur
+types: [uebermaessiger-sextakkord, ganzschluss]
+analysis: >-
+  Der Bass steigt von der 1. Stufe chromatisch zur 5. ab: I, IV6, dann über der erniedrigten 6. Stufe
+  ein übermäßiger Sextakkord (mit erhöhter 4. Stufe im Tenor und der 2. Stufe im Sopran), der sich in die Dominante auflöst.
+  Über der Dominante liegt im Sopran die Sexte; Schluss in die Tonika.
+source:
+  edition: "Pierre Gouin (Hrsg.), Montréal: Les Éditions Outremontaises, 2010"
+  imslp: "https://imslp.org/wiki/Pi%C3%A8ces_posthumes_(Franck,_C%C3%A9sar)"
+  imslp_file: 500093
+  license: cc-by-sa-4.0
+license: cc-by-sa-4.0
+attribution: "Nach der Ausgabe von Pierre Gouin, Les Éditions Outremontaises, Montréal 2010 (IMSLP #500093)"
