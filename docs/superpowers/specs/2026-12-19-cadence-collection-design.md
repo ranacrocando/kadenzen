@@ -1,7 +1,7 @@
 # Cadence collection: design
 
 Date: 2026-12-19
-Status: draft, awaiting review
+Status: reviewed once, awaiting owner review
 
 ## 1. Purpose
 
@@ -14,7 +14,7 @@ The collection starts with 3 or 4 entries and grows one entry at a time. Adding 
 In scope:
 
 - a private GitHub repository `ranacrocando/kadenzen`
-- an entry format (metadata, C version, original quote, analysis)
+- an entry format (metadata, normalized version, original quote, analysis)
 - an intake path from a phone photo to a merged entry
 - a build that produces one Kobo Sage PDF
 - CI checks for metadata and LilyPond on every pull request
@@ -39,34 +39,47 @@ entries/<epoch>/<composer>/<slug>/
 
 Example: `entries/romantik/franck/choral-3-t12/`.
 
+Folder names match `[a-z0-9]+(-[a-z0-9]+)*`. `<epoch>` is the `epoch` value. `<composer>` is the surname in ASCII (`franck`, `mendelssohn`). `<slug>` is a short piece name followed by `-t<first bar>`. Folder names serve as stable identifiers and as sort keys (section 6); display text comes from `entry.yaml`.
+
 ### 3.1 `entry.yaml`
 
 First line: `# yaml-language-server: $schema=../../../../schema/entry.schema.json`, so editors validate and autocomplete.
 
 | Field | Required | Meaning |
 |---|---|---|
-| `epoch` | yes | one of a fixed list (initially `barock`, `klassik`, `romantik`, `spaetromantik`, `moderne`); must equal the folder name |
+| `epoch` | yes | one of a fixed list (initially `barock`, `klassik`, `romantik`, `spaetromantik`, `moderne`); must equal the epoch folder |
 | `composer` | yes | display name, e.g. `César Franck` |
-| `piece` | yes | title with opus or catalogue number |
-| `bars` | yes | `from` and `to`, integers, at most 4 bars apart; plus optional `upbeat: true` |
-| `original_key` | yes | e.g. `a-moll`, from a fixed list of 24 keys |
-| `mode` | yes | `dur` or `moll`; decides whether the normalized version is in C major or A minor |
+| `piece` | yes | title with opus or catalogue number; entries with the same `piece` string under one composer are grouped |
+| `instrument` | yes | `orgel` or `klavier`; selects the lily-on-eink profile (`organ` or `piano`) |
+| `bars` | yes | `from` and `to`, integers, `0 <= to - from <= 3`; optional `upbeat: true` |
+| `original_key` | yes | e.g. `a-moll`, from a fixed list of 24 keys; the mode (major or minor) is derived from it |
 | `types` | yes | one or more cadence types from a fixed list |
 | `analysis` | yes | prose, e.g. "V with the 7 in the top voice and the 3 in the bass; the 7 resolves down" |
 | `source` | yes | edition photographed, and IMSLP link if one was used for checking |
 | `issue` | no | number of the intake issue |
-| `simplified` | no | `true` if the C version deliberately differs from the original (default `false`) |
+| `simplified` | no | `true` if the normalized version deliberately differs from the original (default `false`) |
 | `order` | no | integer for ordering several entries of one piece; default is `bars.from` |
 
 Unknown keys are rejected. New epochs or cadence types are added in the schema only.
 
-### 3.2 `normalized.ly`
+Upbeat: with `upbeat: true` the music starts with a partial bar (`\partial`) before bar `from`. That partial bar is not counted in the `bars` range and is exempt from the completeness check.
 
-The passage in C major or A minor. Under the staff: figured bass always; Roman numerals where the passage is functional. The file defines named variables (music, figures, numerals) and no `\book` or `\paper` block; layout belongs to the build.
+### 3.2 File contract for both `.ly` files
 
-### 3.3 `original.ly`
+- First line: a `\version` statement naming the LilyPond version of the pinned lily-on-eink engine. CI uses that engine; there is no separate LilyPond installation.
+- The file defines variables only: no `\score`, `\book`, `\paper` or `\layout`. Layout belongs to the build.
+- Variables: `upper` and `lower` (required), `pedal` (optional; its presence gives a third staff).
+- Each of these starts with `\key` and `\time`.
 
-The literal quote in its original key, notes and essential markings only. Same variable convention.
+### 3.3 `normalized.ly`
+
+The passage in C major (original in a major key) or A minor (original in a minor key). "In C major" means: the `\key` statement is `\key c \major`, and the pitches equal the transposed original (section 7).
+
+Additional variables: `figures` (required, `\figuremode`) and `numerals` (optional, `\lyricmode`, one syllable per chord; present where the passage is functional).
+
+### 3.4 `original.ly`
+
+The literal quote in its original key, notes and essential markings only. No `figures` or `numerals`.
 
 ## 4. Book
 
@@ -74,14 +87,14 @@ One PDF for the Kobo Sage:
 
 1. title page
 2. legend: one page explaining figured bass and Roman numerals as used in the book
-3. chapters by epoch, then composer, then piece (`order`)
+3. chapters by epoch, then composer, then piece
 4. index by cadence type
 
 One entry per screen:
 
 ```
 Franck · Choral Nr. 3 a-Moll · T. 12–15          [Neapolitaner]
-C version with figures and numerals
+normalized version with figures and numerals
 analysis prose
 Original (a-Moll)
 ```
@@ -90,10 +103,12 @@ If an entry does not fit one screen, the original moves to the next screen. The 
 
 ## 5. Intake
 
-1. At the instrument: open a GitHub issue from the phone using an issue template with composer, piece, bars, photo(s), and an optional note. The template adds the label `cadence-intake`.
-2. At the computer: the owner asks Claude Code to process the open intake issues. For each issue Claude downloads the photos, transcribes the bars, writes the three files, and opens one pull request per entry that closes the issue.
-3. Where the piece is on IMSLP, the transcription is checked against that score. The PR names the edition compared and lists differences between the photo and IMSLP for the owner to decide.
-4. CI builds a preview PDF for the PR. The owner compares it with the printed score and merges.
+1. At the instrument: open a GitHub issue from the phone using an issue template with composer, piece, bars, instrument, photo(s), and an optional note. The template adds the label `cadence-intake`.
+2. At the computer: the owner asks Claude Code to process the open intake issues. The procedure is written down in the repository's `CLAUDE.md`. For each issue Claude downloads the photos, transcribes the bars, writes the three files, and opens one pull request per entry that closes the issue.
+3. Claude determines `epoch`, `original_key`, `types` and the analysis, and states them in the PR description for the owner to confirm.
+4. Where the piece is on IMSLP, the transcription is checked against that score. The PR names the edition compared and lists differences between the photo and IMSLP for the owner to decide.
+5. If a photo is unreadable or the bars cannot be identified, Claude comments on the issue saying what is missing, adds the label `needs-photo`, and skips it.
+6. CI builds a preview PDF for the PR. The owner compares it with the printed score and merges.
 
 Photos stay in issues and are never committed to the repository.
 
@@ -102,47 +117,46 @@ Photos stay in issues and are never committed to the repository.
 A Node script (`scripts/build.mjs`):
 
 1. reads all `entry.yaml` files and validates them against the schema
-2. sorts entries by epoch (schema order), composer, piece, `order`
-3. generates one LilyPond book file that includes each entry's two `.ly` files and places the metadata and prose as markup
-4. converts it with `lily-on-eink` (device `kobo-sage`, profile chosen per entry: `organ` or `piano`)
+2. sorts entries by epoch (schema order), composer folder name, `piece`, `order`
+3. generates one LilyPond book file. For each entry it resets the optional variables, includes `normalized.ly`, emits that score, then does the same for `original.ly`. Scores are emitted before the next include, so equal variable names in different files do not collide. Metadata and prose are placed as markup.
+4. converts it with lily-on-eink (device `kobo-sage`, profile from `instrument`)
 
-`lily-on-eink` is pinned to a release tarball as described in its README.
+lily-on-eink is pinned to a release tarball as described in its README.
 
 ### 6.1 Dependency on lily-on-eink
 
-`lily-on-eink` was built for single pieces. The first implementation step is a test of whether it handles one book with many short scores, markup blocks, a table of contents and per-score profiles. If it does not, `lily-on-eink` is extended (own spec, own release) and this repository pins the new version. This repository gets no workaround.
+lily-on-eink was built for single pieces. The first implementation step is a test of whether it handles one book with many short scores, markup blocks, a table of contents and a profile per score. If it does not, lily-on-eink is extended (own spec, own release) and this repository pins the new version. This repository gets no workaround.
 
 ## 7. CI
-
-All checks are required for merging to `main`.
 
 Metadata:
 
 - every `entry.yaml` validates against `schema/entry.schema.json`; errors name file and field
-- `epoch` equals the epoch folder; every entry folder has exactly the three files
+- folder names follow section 3; `epoch` equals the epoch folder; every entry folder has exactly the three files
 
-LilyPond:
+LilyPond (the check script wraps each file in a minimal `\score` to compile it):
 
 - both files of every entry compile; any LilyPond warning fails the build (this includes bar-check failures)
-- every bar is complete; the number of bars equals the `bars` range
-- `normalized.ly` is in C major or A minor, matching `mode`
-- `original.ly` is in `original_key`
-- `original.ly` transposed to C equals `normalized.ly` note by note, unless `simplified: true`
+- every bar is complete except a declared upbeat; the number of full bars equals `to - from + 1`
+- `normalized.ly` has `\key c \major` or `\key a \minor`, matching the mode of `original_key`
+- `original.ly` has the `\key` of `original_key`
+- `original.ly`, transposed to the normalized key, equals `normalized.ly` unless `simplified: true`. Equal means: per variable (`upper`, `lower`, `pedal`) the same sequence of notes and rests, comparing pitch name with spelling, octave and duration. A shift of the whole passage by octaves is allowed. Articulation, dynamics and slurs are not compared.
 - the whole book builds; the preview PDF is uploaded as a PR artifact
 
-On merge to `main`: build the book and attach the PDF to the latest GitHub release. The owner downloads it and copies it to the Kobo over USB.
+On merge to `main`: build the book and upload it as `kadenzen-kobo-sage.pdf` to one rolling release with the fixed tag `book`. The workflow creates the release if it does not exist and overwrites the asset otherwise. The owner downloads it and copies it to the Kobo over USB.
 
 The check scripts have unit tests with fixture entries: one valid, and one per failure case above.
 
 ## 8. Repository rules
 
 - private repository under the account `ranacrocando`; all git and `gh` actions use that account
-- `main` accepts pull requests only; squash merge
+- changes reach `main` through pull requests with squash merge, and only with green checks
+- On GitHub's free plan, rulesets are not enforced for private repositories (stated in the lily-on-eink README). The rules above are therefore a convention until the repository is public or the plan changes; the ruleset file is committed anyway so it can be applied then.
 
 ## 9. Open points to verify during implementation
 
-1. `lily-on-eink` and books (section 6.1).
+1. lily-on-eink and books (section 6.1).
 2. Whether the Kobo Sage shows the PDF outline as navigation. If not, the printed table of contents and index carry page numbers.
-3. How the note-by-note comparison is implemented (candidates: LilyPond MIDI output of both files compared after transposition, or a Scheme function inside LilyPond).
+3. The mechanism of the note comparison. It must preserve enharmonic spelling, which rules out comparing MIDI output; a Scheme function inside LilyPond is the candidate.
 4. Whether photos attached to issues in a private repository can be downloaded with `gh` credentials.
-5. The initial list of cadence types in the schema.
+5. The initial list of cadence types in the schema, proposed from the first entries.
