@@ -69,7 +69,8 @@ const LEGEND = [
  * Generates the LilyPond book for all entries.
  * @param {object[]} entries  from loadEntries (error-free), sorted
  * @param {string} rootDir
- * @param {{date?: string}} [options]  date printed on the title page (ISO date; default today)
+ * @param {{date?: string, version?: string}} [options]  date printed on the title page (ISO date;
+ *   default today); version (vMAJOR.MINOR.PATCH) printed there too when given
  * @returns {{files: {path: string, content: string}[]}} generated main file first, then every
  *   entry's two .ly files under their paths relative to rootDir
  */
@@ -100,6 +101,7 @@ export function bookSource(entries, rootDir, options = {}) {
   w(`    \\fontsize #8 \\bold ${str('Kadenzen')}`);
   w('    \\vspace #1');
   w(`    \\fontsize #2 ${str(`${entries.length} ${entries.length === 1 ? 'Eintrag' : 'Einträge'}`)}`);
+  if (options.version !== undefined) w(`    \\fontsize #2 ${str(`Version ${options.version}`)}`);
   w(`    \\fontsize #2 ${str(`Stand: ${germanDate(date)}`)}`);
   w('  }');
   w('}');

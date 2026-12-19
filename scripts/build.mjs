@@ -12,7 +12,14 @@ const OUT_FILE = join(REPO_ROOT, 'out', 'kadenzen-kobo-sage.pdf');
 const PT_TO_MM = 25.4 / 72;
 const round1 = (n) => Math.round(n * 10) / 10;
 
+const VERSION_PATTERN = /^v[0-9]+\.[0-9]+\.[0-9]+$/;
+
 async function main() {
+  const version = process.env.KADENZEN_VERSION;
+  if (version !== undefined && version !== '' && !VERSION_PATTERN.test(version)) {
+    console.error(`KADENZEN_VERSION must look like v1.2.3, got "${version}"`);
+    return 2;
+  }
   const rootDir = process.argv[2] ? resolve(process.argv[2]) : REPO_ROOT;
   if (!existsSync(rootDir) || !statSync(rootDir).isDirectory()) {
     console.error(`not a directory: ${rootDir}`);
@@ -26,7 +33,7 @@ async function main() {
     return 1;
   }
 
-  const { files } = bookSource(loadEntries(rootDir), rootDir);
+  const { files } = bookSource(loadEntries(rootDir), rootDir, version ? { version } : {});
   const r = await runLily(files);
   const logProblems = r.log.split(/\r?\n/).filter((l) => /\b(warning|error):/.test(l));
   const problems = [

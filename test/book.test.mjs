@@ -21,9 +21,9 @@ const count = (s, sub) => s.split(sub).length - 1;
 const latin1 = (pdf) => Buffer.from(pdf).toString('latin1');
 const pageCount = (pdf) => (latin1(pdf).match(/\/Type \/Page(?![a-zA-Z])/g) ?? []).length;
 
-function build(dir) {
+function build(dir, env = {}) {
   return new Promise((resolve) => {
-    execFile(process.execPath, [script, ...(dir ? [dir] : [])], { timeout: TIMEOUT }, (err, stdout, stderr) => {
+    execFile(process.execPath, [script, ...(dir ? [dir] : [])], { timeout: TIMEOUT, env: { ...process.env, ...env } }, (err, stdout, stderr) => {
       resolve({ code: err ? err.code : 0, stdout, stderr });
     });
   });
@@ -154,4 +154,21 @@ test('bookSource throws a clear error for a missing display name', () => {
   assert.throws(() => bookSource(withMeta({ types: ['zzz'] }), valid, { date: DATE }), /cadence type.*zzz/);
   assert.throws(() => bookSource(withMeta({ license: 'nope' }), valid, { date: DATE }), /licen[cs]e.*nope/);
   assert.throws(() => bookSource(withMeta({ source: { ...first.meta.source, license: 'nope' } }), valid, { date: DATE }), /licen[cs]e.*nope/);
+});
+
+test('bookSource prints the version on the title page only when given', () => {
+  const entries = loadEntries(valid);
+  const plain = bookSource(entries, valid, { date: DATE }).files[0].content;
+  assert.ok(!plain.includes('Version'));
+  const versioned = bookSource(entries, valid, { date: DATE, version: 'v0.1.0' }).files[0].content;
+  assert.equal(count(versioned, '"Version v0.1.0"'), 1);
+  assert.ok(versioned.includes('Stand: 19.12.2026'));
+});
+
+test('build.mjs rejects a malformed KADENZEN_VERSION', { timeout: TIMEOUT }, async () => {
+  for (const v of ['1.0', 'v1.0', 'v1.0.0-rc1', 'latest']) {
+    const r = await build(valid, { KADENZEN_VERSION: v });
+    assert.notEqual(r.code, 0, `${v} must fail`);
+    assert.match(r.stderr, /KADENZEN_VERSION/);
+  }
 });
