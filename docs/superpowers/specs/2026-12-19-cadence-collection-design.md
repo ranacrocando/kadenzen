@@ -66,11 +66,10 @@ Upbeat: with `upbeat: true` the music starts with a partial bar (`\partial`) bef
 
 ### 3.2 File contract for both `.ly` files
 
-- First line: a `\version` statement naming the LilyPond version of the pinned lily-on-eink engine. CI uses that engine; there is no separate LilyPond installation.
+- First line: a `\version` statement naming the LilyPond version of the pinned lily-on-eink engine. Second line: `\language "deutsch"`. Note names are German: `h` is B, `b` is B flat, `es`, `as`, `fis`. They match the key names in `entry.yaml`. CI uses that engine; there is no separate LilyPond installation.
 - The file defines variables only: no `\score`, `\book`, `\paper` or `\layout`. Layout belongs to the build.
 - Variables: `upper` and `lower` (required), `pedal` (optional; its presence gives a third staff).
 - Each of these starts with `\clef`, `\key` and `\time`, in that order; with an upbeat, `\partial` follows.
-- Note names are LilyPond's default (Dutch) names; no `\language` statement.
 
 ### 3.3 `normalized.ly`
 
@@ -100,7 +99,9 @@ analysis prose
 Original (a-Moll)
 ```
 
-If an entry does not fit one screen, the original moves to the next screen. The PDF has an outline (epoch, composer, entry).
+If an entry does not fit one screen, the original moves to the next screen. The PDF has a flat outline with one item per entry ("Barock · Daquin · Noël X · T. 7–8"); LilyPond 2.26 in lily-on-eink does not nest outline items. The table of contents and the index print page numbers.
+
+The PDF carries the LilyPond sources it was built from as embedded files (section 6.2).
 
 ## 5. Intake
 
@@ -124,9 +125,13 @@ A Node script (`scripts/build.mjs`):
 
 lily-on-eink is pinned to a release tarball as described in its README.
 
+### 6.2 Embedded sources
+
+LilyPond's `embed-source-code` option has no effect in lily-on-eink's engine (measured: it uses the Cairo backend, which ignores the option). lily-on-eink therefore gets a conversion option that attaches the input files to the PDF after rendering. This is a change in lily-on-eink with its own spec and release; this repository then pins that release and turns the option on. Until then the book is built without embedded sources.
+
 ### 6.1 Dependency on lily-on-eink
 
-lily-on-eink (v0.1.0, LilyPond 2.26.0) already handles `\book`, `\bookpart`, several scores and top-level markup in one file, according to its design spec. Not yet shown: a PDF outline from `\tocItem`, and reading values that Scheme code prints to the log. The first implementation step tests both. If it does not, lily-on-eink is extended (own spec, own release) and this repository pins the new version. This repository gets no workaround.
+lily-on-eink (v0.1.0, LilyPond 2.26.0) already handles `\book`, `\bookpart`, several scores and top-level markup in one file, according to its design spec. Measured in `docs/findings.md`: the outline works but is flat; Scheme output reaches the log; lily-on-eink disables `\pageBreak`, so each entry is a `\bookpart`; page references work. If it does not, lily-on-eink is extended (own spec, own release) and this repository pins the new version. This repository gets no workaround.
 
 ## 7. CI
 
