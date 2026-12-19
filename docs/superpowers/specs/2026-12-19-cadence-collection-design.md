@@ -56,7 +56,9 @@ First line: `# yaml-language-server: $schema=../../../../schema/entry.schema.jso
 | `original_key` | yes | German name, e.g. `a-moll`, `b-dur` (B flat major), `h-moll` (B minor); one of the 30 keys with up to seven sharps or flats; the mode is derived from it |
 | `types` | yes | one or more cadence types from a fixed list |
 | `analysis` | yes | prose, e.g. "V with the 7 in the top voice and the 3 in the bass; the 7 resolves down" |
-| `source` | yes | edition photographed, and IMSLP link if one was used for checking |
+| `source` | yes | object, see section 3.5: the edition transcribed from, its IMSLP file and its licence |
+| `license` | yes | licence of this excerpt, see section 3.5 |
+| `attribution` | yes | the attribution line printed under the entry, e.g. `Nach der Ausgabe von Pierre Gouin, Les Éditions Outremontaises, Montréal 2007 (IMSLP #392128)` |
 | `issue` | no | number of the intake issue |
 | `simplified` | no | `true` if the normalized version deliberately differs from the original (default `false`) |
 | `order` | no | integer for ordering several entries of one piece; default is `bars.from` |
@@ -86,6 +88,33 @@ Additional variables: `figuredBass` (required, `\figuremode`) and `numerals` (op
 
 The literal quote in its original key, notes and essential markings only. No `figuredBass` or `numerals`.
 
+### 3.5 Sources and licences
+
+Every entry states where it was transcribed from and under which licence it is published. Licences are attributed per entry; the collection as a whole has no single content licence.
+
+`source` has these fields:
+
+| Field | Required | Meaning |
+|---|---|---|
+| `edition` | yes | editor, publisher, place and year, or the printed edition photographed |
+| `imslp` | no | URL of the IMSLP work page |
+| `imslp_file` | with `imslp` | the IMSLP file number, e.g. `392128` |
+| `license` | yes | licence of the source as stated on IMSLP for that file, or `all-rights-reserved` for a printed edition under copyright, or `public-domain` |
+
+Licence identifiers (fixed list in the schema): `public-domain`, `cc0-1.0`, `cc-by-3.0`, `cc-by-4.0`, `cc-by-sa-3.0`, `cc-by-sa-4.0`, `cc-by-nc-3.0`, `cc-by-nc-4.0`, `cc-by-nc-sa-3.0`, `cc-by-nc-sa-4.0`, `cc-by-nd-3.0`, `cc-by-nd-4.0`, `cc-by-nc-nd-3.0`, `cc-by-nc-nd-4.0`, `all-rights-reserved`, `unknown`. The entry's own `license` is one of the `cc0` and `cc-by…` identifiers without `nd`.
+
+Rules, checked in CI:
+
+- a share-alike source (`…-sa-…`): the entry's `license` equals `source.license`
+- a non-commercial source without share-alike: the entry's `license` contains `nc`
+- a no-derivatives source (`…-nd-…`) or `unknown`: the entry fails unless it has the field `license_decision` with the owner's decision as text
+- any other source (`public-domain`, `cc0-1.0`, `cc-by-…`, `all-rights-reserved`): the entry's `license` is free; the convention is `cc-by-sa-4.0`
+- both `.ly` files contain the comment lines `% <attribution>` and `% Lizenz: <license>`, so that the attribution travels with the source
+
+For an IMSLP source the licence is read from the copyright line of that specific file on the work page, never inferred from the publisher or from a notice printed in the PDF.
+
+The book prints the attribution and the licence under each entry and lists all sources and licences on its last page.
+
 ## 4. Book
 
 One PDF for the Kobo Sage:
@@ -94,6 +123,7 @@ One PDF for the Kobo Sage:
 2. legend: one page explaining figured bass and Roman numerals as used in the book
 3. chapters by epoch, then composer, then piece
 4. index by cadence type
+5. sources and licences
 
 One entry per screen:
 
@@ -112,7 +142,7 @@ The PDF carries the LilyPond sources it was built from as embedded files (sectio
 
 1. At the instrument: open a GitHub issue in the private repository `kadenzen-intake` from the phone, using an issue template with composer, piece, bars, instrument, photo(s), and an optional note. The template adds the label `cadence-intake`.
 2. At the computer: the owner asks Claude Code to process the open intake issues. The procedure is written down in the repository's `CLAUDE.md`. For each issue Claude downloads the photos, transcribes the bars, writes the three files, and opens one pull request per entry in `kadenzen`. The pull request names the intake issue by number only; it contains no photo and no link to one. After the merge Claude closes the intake issue with a comment linking the pull request.
-3. Claude determines `epoch`, `original_key`, `types` and the analysis, and states them in the PR description for the owner to confirm.
+3. Claude determines `epoch`, `original_key`, `types`, the analysis, and the source's licence (section 3.5), and states them in the PR description for the owner to confirm. A no-derivatives or unknown licence is flagged for the owner's decision.
 4. Where the piece is on IMSLP, the transcription is checked against that score. The PR names the edition compared and lists differences between the photo and IMSLP for the owner to decide.
 5. If a photo is unreadable or the bars cannot be identified, Claude comments on the issue saying what is missing, adds the label `needs-photo`, and skips it.
 6. CI builds a preview PDF for the PR. The owner compares it with the printed score and merges.
