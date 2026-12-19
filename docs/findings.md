@@ -120,8 +120,8 @@ score inside the book part; one single `\bookpart` holding the table of contents
 around the book parts; the table of contents at top level followed by book parts. Titles are present only when the file
 has no `\bookpart` at all (item 3, and the same source with `\markuplist \table-of-contents` first and two scores:
 `/Title (Alpha)`, `/Title (Beta)`). Without a table of contents and without book parts they are empty too (a single score
-with `\tocItem`). So with book parts, the outline is not usable as a table of contents. Measured; the cause was not
-investigated.
+with `\tocItem`). So with book parts, the outline is not usable as a table of contents. Measured; the cause is not
+yet known (LilyPond 2.26 itself or the lily-on-eink overlay). kadenzen keeps the `\tocItem`s.
 
 ## 11. `\label` and `\page-ref` across `\bookpart`s
 
