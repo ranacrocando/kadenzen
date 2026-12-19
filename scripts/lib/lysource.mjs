@@ -255,6 +255,13 @@ export function checkSource(text, kind, originalKey) {
     }
   }
 
+  for (const [name, word] of [['figuredBass', 'figuremode'], ['numerals', 'lyricmode']]) {
+    const body = blocks.get(name);
+    if (body !== undefined && !new RegExp(`^\\s*\\\\${word}(?![a-zA-Z])`).test(body)) {
+      errors.push(`${name} must start with \\${word}.`);
+    }
+  }
+
   const expectedKey = collapse(
     kind === 'normalized' ? normalizedKeyStatement(originalKey) : keyStatement(originalKey),
   );
@@ -270,6 +277,10 @@ export function checkSource(text, kind, originalKey) {
     if (!m) {
       errors.push(`${name} must start with \\clef, \\key, \\time in this order.`);
       continue;
+    }
+    const partials = count(/\\partial(?![a-zA-Z])/g, body);
+    if (partials > 0 && !(partials === 1 && /^\s*\\partial\s/.test(body.slice(m[0].length)))) {
+      errors.push(`${name}: \\partial must follow \\time directly and occur only once.`);
     }
     if (collapse(m[1]) !== expectedKey) {
       errors.push(`${name} must use ${expectedKey}.`);

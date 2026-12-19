@@ -58,7 +58,7 @@ export function checkLicences(meta) {
     }
   }
   if (src.includes('-nd-') || src === 'unknown') {
-    if (meta.license_decision === undefined) {
+    if (!isString(meta.license_decision) || meta.license_decision.trim() === '') {
       errors.push(
         `source licence ${src} needs the owner's decision: the owner must decide and state the decision in their own words; only then is license_decision added`,
       );

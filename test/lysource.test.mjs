@@ -310,3 +310,31 @@ test('a variable-looking line inside a string is not a variable', () => {
   const text = `${HEAD3}upper = { \\clef treble \\key c \\major \\time 4/4 c'1^"x\nmelody = y" }\n${LOWER}${FIG}`;
   assert.ok(!checkSource(text, 'normalized', 'c-dur').variables.includes('melody'));
 });
+
+// ---- \partial and the modes of figuredBass and numerals ----
+
+const FRANCK = read(FRA + 'normalized.ly');
+
+test('\\partial directly after \\time is fine, anywhere else it is an error', () => {
+  assert.deepEqual(checkSource(FRANCK, 'normalized', 'a-moll').errors, []);
+  for (const name of ['upper', 'lower', 'pedal']) {
+    const moved = FRANCK.replace(
+      new RegExp(`(^${name} = \\{ .*?\\\\time 3/4) \\\\partial 4 (\\S+ )`, 'm'),
+      '$1 $2\\partial 4 ',
+    );
+    assert.notEqual(moved, FRANCK, name);
+    const r = checkSource(moved, 'normalized', 'a-moll');
+    assert.ok(r.errors.some((e) => e.includes(name) && e.includes('\\partial')), name + JSON.stringify(r.errors));
+  }
+  const twice = FRANCK.replace('\\partial 4 r4 | a,2', '\\partial 4 r4 | \\partial 4 a,2');
+  assert.ok(checkSource(twice, 'normalized', 'a-moll').errors.some((e) => e.includes('\\partial')));
+});
+
+test('figuredBass must start with \\figuremode and numerals with \\lyricmode', () => {
+  const noFig = normalized.replace('figuredBass = \\figuremode {', 'figuredBass = {');
+  assert.ok(checkSource(noFig, 'normalized', 'es-dur').errors.some((e) => e.includes('figuredBass') && e.includes('\\figuremode')));
+  const noLyr = normalized.replace('numerals = \\lyricmode {', 'numerals = {');
+  assert.ok(checkSource(noLyr, 'normalized', 'es-dur').errors.some((e) => e.includes('numerals') && e.includes('\\lyricmode')));
+  const swapped = normalized.replace('figuredBass = \\figuremode {', 'figuredBass = \\lyricmode {');
+  assert.ok(hasError(checkSource(swapped, 'normalized', 'es-dur'), '\\figuremode'));
+});

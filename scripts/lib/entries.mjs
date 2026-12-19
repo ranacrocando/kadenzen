@@ -1,5 +1,5 @@
 import { existsSync, lstatSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Ajv2020 from 'ajv/dist/2020.js';
 import { parse as parseYaml } from 'yaml';
@@ -55,8 +55,23 @@ function loadEntry(rootDir, epoch, composerSlug, slug) {
 
   if (!missing.includes('entry.yaml')) {
     let parsed;
+    const yamlText = readFileSync(join(abs, 'entry.yaml'), 'utf8');
+    const schemaLine = /^# yaml-language-server: \$schema=(\S+)[ \t]*$/.exec(yamlText.split(/\r?\n/, 1)[0]);
+    const target = schemaLine?.[1];
+    const resolves =
+      target !== undefined &&
+      !isAbsolute(target) &&
+      !/^[a-z][a-z0-9+.-]*:/i.test(target) &&
+      basename(target) === 'entry.schema.json' &&
+      existsSync(resolve(abs, target)) &&
+      statSync(resolve(abs, target)).isFile();
+    if (!resolves) {
+      fail(
+        'the first line of entry.yaml must be "# yaml-language-server: $schema=<relative path>" and the path must lead to an existing entry.schema.json',
+      );
+    }
     try {
-      parsed = parseYaml(readFileSync(join(abs, 'entry.yaml'), 'utf8'));
+      parsed = parseYaml(yamlText);
     } catch (err) {
       fail(`entry.yaml is not valid YAML: ${err.message.split('\n')[0]}`);
     }
@@ -166,5 +181,23 @@ export function loadEntries(rootDir) {
       }
     }
   }
-  return result.sort(compare);
+  result.sort(compare);
+  checkComposerSpellings(result);
+  return result;
+}
+
+/** Entries in one <epoch>/<composer> folder must spell the composer alike, or the book repeats the heading. */
+function checkComposerSpellings(entries) {
+  const first = new Map();
+  for (const e of entries) {
+    if (typeof e.meta?.composer !== 'string') continue;
+    const key = `${e.epoch}/${e.composerSlug}`;
+    const seen = first.get(key);
+    if (!seen) first.set(key, e);
+    else if (seen.meta.composer !== e.meta.composer) {
+      e.errors.push(
+        `${e.dir}: composer "${e.meta.composer}" differs from "${seen.meta.composer}" in ${seen.dir}; all entries in entries/${key} must spell the composer alike`,
+      );
+    }
+  }
 }

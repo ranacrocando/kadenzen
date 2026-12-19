@@ -133,3 +133,11 @@ test('license_decision error says the owner must decide and state it', () => {
   assert.ok(!/then add license_decision/.test(e), e);
   assert.match(e, /owner must decide and state/);
 });
+
+test('a blank license_decision does not count as a decision', () => {
+  for (const blank of ['', ' ', '  \n\t ']) {
+    const errors = checkLicences(meta('unknown', 'cc-by-nc-4.0', { license_decision: blank }));
+    assert.equal(errors.length, 1, JSON.stringify(blank));
+    assert.ok(errors[0].includes('license_decision'));
+  }
+});

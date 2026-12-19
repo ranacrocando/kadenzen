@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=../../../../../../../schema/entry.schema.json
+# yaml-language-server: $schema=../../../../../../../../schema/entry.schema.json
 epoch: romantik
 composer: César Franck
 piece: Beispiel "mit Pedal"

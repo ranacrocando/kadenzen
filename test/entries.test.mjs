@@ -43,6 +43,9 @@ const cases = {
   'attribution-comment-missing': ['normalized.ly', 'Erfundenes Beispiel für die Tests'],
   'licence-comment-differs': ['original.ly', 'Lizenz'],
   'licence-nc-nd-not-nc': ['non-commercial'],
+  'license-decision-blank': ['license_decision'],
+  'schema-comment-missing': ['first line', 'entry.schema.json'],
+  'schema-comment-wrong-path': ['first line', 'entry.schema.json'],
 };
 
 for (const [name, needles] of Object.entries(cases)) {
@@ -65,7 +68,7 @@ test('valid-no-derivatives passes with a license_decision', () => {
 });
 
 test('licence fixtures fail for their own reason only', () => {
-  for (const name of ['licence-sharealike-mismatch', 'licence-noncommercial-dropped', 'licence-no-derivatives', 'licence-unknown', 'licence-nc-nd-not-nc', 'licence-imslp-without-file', 'licence-missing', 'attribution-comment-missing', 'licence-comment-differs']) {
+  for (const name of ['licence-sharealike-mismatch', 'licence-noncommercial-dropped', 'licence-no-derivatives', 'licence-unknown', 'licence-nc-nd-not-nc', 'licence-imslp-without-file', 'licence-missing', 'attribution-comment-missing', 'licence-comment-differs', 'licence-nc-nd-not-nc', 'license-decision-blank', 'schema-comment-missing', 'schema-comment-wrong-path']) {
     const [e] = loadEntries(root(`invalid/${name}`));
     assert.equal(e.errors.length, 1, `${name}: ${JSON.stringify(e.errors)}`);
   }
@@ -171,5 +174,38 @@ test('checkEntriesTree: a link to a directory (junction on Windows) is an error'
     assert.ok(trySymlink(join(tmp, 'entries'), join(tmp, 'entries', 'klassik', 'loop'), 'junction'));
     const errors = checkEntriesTree(tmp);
     assert.ok(errors.some((e) => e.startsWith('entries/klassik/loop') && /symbolic link/.test(e)), JSON.stringify(errors));
+  });
+});
+
+test('composer-spelling-differs: both spellings are named', () => {
+  const entries = loadEntries(root('invalid/composer-spelling-differs'));
+  assert.equal(entries.length, 2);
+  const all = entries.flatMap((e) => e.errors).join('\n');
+  assert.ok(all.includes('Wolfgang Amadeus Mozart') && all.includes('W. A. Mozart'), all);
+  assert.ok(entries.some((e) => e.errors.some((m) => m.startsWith(e.dir) && /composer/.test(m))), all);
+});
+
+test('the schema comment must point to an existing entry.schema.json', () => {
+  withTree((tmp) => {
+    cpSync(root('valid'), tmp, { recursive: true });
+    mkdirSync(join(tmp, 'schema'));
+    writeFileSync(join(tmp, 'schema', 'entry.schema.json'), '{}');
+    const file = join(tmp, 'entries/klassik/mozart/beispiel-klavier-t5/entry.yaml');
+    const text = readFileSync(file, 'utf8');
+    const errorsFor = (firstLine) => {
+      writeFileSync(file, text.replace(/^[^\n]*/, firstLine));
+      return loadEntries(tmp).find((e) => e.slug === 'beispiel-klavier-t5').errors;
+    };
+    // a real entry lies four levels below the repository root; this tree has no folder above it
+    assert.deepEqual(errorsFor('# yaml-language-server: $schema=../../../../schema/entry.schema.json'), []);
+    for (const bad of [
+      '# yaml-language-server: $schema=../../../../schema/other.json',
+      '# yaml-language-server: $schema=../../../../../../../schema/entry.schema.json',
+      '# yaml-language-server: $schema=https://example.org/entry.schema.json',
+      '# yaml-language-server: $schema=/entry.schema.json',
+      '# some other comment',
+    ]) {
+      assert.ok(errorsFor(bad).some((m) => m.includes('first line')), bad);
+    }
   });
 });
