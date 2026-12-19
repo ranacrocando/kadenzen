@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=../../../../schema/entry.schema.json
+epoch: romantik
+composer: César Franck
+piece: "Pièces posthumes: 29. Prélude pour l'Ave Maris Stella (2)"
+instrument: orgel
+bars: { from: 3, to: 3, upbeat: true }
+original_key: d-dur
+types: [zwischendominante]
+analysis: >-
+  Von der Tonika in die II. Stufe. Nach I und II6 (Auftakt) steht die Dominante, dann über der 3. Stufe im Bass
+  die Zwischendominante zur II. Stufe ohne Grundton (erhöhte 1. Stufe im Alt). Sie löst sich in die II. Stufe auf;
+  der Bass geht weiter abwärts und macht sie zum Sekundakkord.
+source:
+  edition: "Pierre Gouin (Hrsg.), Montréal: Les Éditions Outremontaises, 2010"
+  imslp: "https://imslp.org/wiki/Pi%C3%A8ces_posthumes_(Franck,_C%C3%A9sar)"
+  imslp_file: 500093
+  license: cc-by-sa-4.0
+license: cc-by-sa-4.0
+attribution: "Nach der Ausgabe von Pierre Gouin, Les Éditions Outremontaises, Montréal 2010 (IMSLP #500093)"
