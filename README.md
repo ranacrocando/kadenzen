@@ -20,4 +20,4 @@ npm run build     # build out/kadenzen-kobo-sage.pdf
 
 ## Licence
 
-Each entry is licensed as stated in its `entry.yaml` and printed in the book. The licence of the code is still to be chosen by the owner.
+The code of this repository (scripts, schema, tests and workflow) is licensed under the MIT License, see `LICENSE`. Each entry under `entries/` is licensed as stated in its `entry.yaml` and printed in the book; for entries taken from share-alike editions this is CC BY-SA 4.0. The MIT License does not apply to the entries.
