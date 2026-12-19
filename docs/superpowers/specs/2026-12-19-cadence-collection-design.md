@@ -72,15 +72,19 @@ Upbeat: with `upbeat: true` the music starts with a partial bar (`\partial`) bef
 - Variables: `upper` and `lower` (required), `pedal` (optional; its presence gives a third staff).
 - Each of these starts with `\clef`, `\key` and `\time`, in that order; with an upbeat, `\partial` follows.
 
+A passage that ends inside a bar (for example the final chord of a section that began with an upbeat) is filled up with rests to the end of the bar, in both files.
+
+The figured-bass variable is called `figuredBass` because `figures` is a LilyPond keyword. Variable names consist of letters only.
+
 ### 3.3 `normalized.ly`
 
 The passage in C major (original in a major key) or A minor (original in a minor key). "In C major" means: the `\key` statement is `\key c \major`, and the pitches equal the transposed original (section 7).
 
-Additional variables: `figures` (required, `\figuremode`) and `numerals` (optional, `\lyricmode`, one syllable per chord; present where the passage is functional).
+Additional variables: `figuredBass` (required, `\figuremode`) and `numerals` (optional, `\lyricmode`, one syllable per chord; present where the passage is functional).
 
 ### 3.4 `original.ly`
 
-The literal quote in its original key, notes and essential markings only. No `figures` or `numerals`.
+The literal quote in its original key, notes and essential markings only. No `figuredBass` or `numerals`.
 
 ## 4. Book
 
