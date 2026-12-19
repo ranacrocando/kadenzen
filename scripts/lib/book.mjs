@@ -21,7 +21,7 @@ export const CADENCE_TYPE_NAMES = {
   modulation: 'Modulation',
 };
 
-const EPOCH_NAMES = {
+export const EPOCH_NAMES = {
   barock: 'Barock',
   klassik: 'Klassik',
   romantik: 'Romantik',
@@ -29,7 +29,15 @@ const EPOCH_NAMES = {
   moderne: 'Moderne',
 };
 
-const INSTRUMENT_NAMES = { orgel: 'Orgel', klavier: 'Klavier' };
+export const INSTRUMENT_NAMES = { orgel: 'Orgel', klavier: 'Klavier' };
+
+/** Display name from a table; a missing name is an error, never "undefined" in the book. */
+function nameOf(table, kind, key) {
+  if (!Object.hasOwn(table, key)) {
+    throw new Error(`no display name for ${kind} "${key}": add it to the table in scripts/lib/book.mjs`);
+  }
+  return table[key];
+}
 
 /** A LilyPond string literal; escapes backslash and double quote. */
 const str = (s) => `"${String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
@@ -74,7 +82,7 @@ export function bookSource(entries, rootDir, options = {}) {
   const entryText = (e, withTypes) => {
     const m = e.meta;
     const head = `${m.composer} · ${m.piece} · ${barsLabel(m.bars)}`;
-    return withTypes ? `${head} · ${INSTRUMENT_NAMES[m.instrument]}` : head;
+    return withTypes ? `${head} · ${nameOf(INSTRUMENT_NAMES, 'instrument', m.instrument)}` : head;
   };
   const label = (i) => `kdzentry${i + 1}`;
 
@@ -124,13 +132,13 @@ export function bookSource(entries, rootDir, options = {}) {
     if (nv.includes('numerals')) w('kdzNumerals = \\numerals');
     w(`\\include "${e.dir}/original.ly"`);
 
-    const toc = `${EPOCH_NAMES[m.epoch]} · ${entryText(e, false)}`;
-    const types = `[${m.types.map((t) => CADENCE_TYPE_NAMES[t]).join(', ')}]`;
+    const toc = `${nameOf(EPOCH_NAMES, 'epoch', m.epoch)} · ${entryText(e, false)}`;
+    const types = `[${m.types.map((t) => nameOf(CADENCE_TYPE_NAMES, 'cadence type', t)).join(', ')}]`;
     const keyName = parseKey(m.original_key).display;
 
     w('\\bookpart {');
     if (!prev || prev.meta.epoch !== m.epoch) {
-      w(`  \\markup \\fontsize #4 \\bold ${str(EPOCH_NAMES[m.epoch])}`);
+      w(`  \\markup \\fontsize #4 \\bold ${str(nameOf(EPOCH_NAMES, 'epoch', m.epoch))}`);
     }
     if (!prev || prev.meta.epoch !== m.epoch || prev.meta.composer !== m.composer) {
       w(`  \\markup \\fontsize #2 \\bold ${str(m.composer)}`);
