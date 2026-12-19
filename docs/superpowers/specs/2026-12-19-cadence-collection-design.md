@@ -50,9 +50,9 @@ First line: `# yaml-language-server: $schema=../../../../schema/entry.schema.jso
 | `epoch` | yes | one of a fixed list (initially `barock`, `klassik`, `romantik`, `spaetromantik`, `moderne`); must equal the epoch folder |
 | `composer` | yes | display name, e.g. `César Franck` |
 | `piece` | yes | title with opus or catalogue number; entries with the same `piece` string under one composer are grouped |
-| `instrument` | yes | `orgel` or `klavier`; selects the lily-on-eink profile (`organ` or `piano`) |
+| `instrument` | yes | `orgel` or `klavier`; shown on the entry page |
 | `bars` | yes | `from` and `to`, integers, `0 <= to - from <= 3`; optional `upbeat: true` |
-| `original_key` | yes | e.g. `a-moll`, from a fixed list of 24 keys; the mode (major or minor) is derived from it |
+| `original_key` | yes | German name, e.g. `a-moll`, `b-dur` (B flat major), `h-moll` (B minor); one of the 30 keys with up to seven sharps or flats; the mode is derived from it |
 | `types` | yes | one or more cadence types from a fixed list |
 | `analysis` | yes | prose, e.g. "V with the 7 in the top voice and the 3 in the bass; the 7 resolves down" |
 | `source` | yes | edition photographed, and IMSLP link if one was used for checking |
@@ -69,7 +69,8 @@ Upbeat: with `upbeat: true` the music starts with a partial bar (`\partial`) bef
 - First line: a `\version` statement naming the LilyPond version of the pinned lily-on-eink engine. CI uses that engine; there is no separate LilyPond installation.
 - The file defines variables only: no `\score`, `\book`, `\paper` or `\layout`. Layout belongs to the build.
 - Variables: `upper` and `lower` (required), `pedal` (optional; its presence gives a third staff).
-- Each of these starts with `\key` and `\time`.
+- Each of these starts with `\clef`, `\key` and `\time`, in that order; with an upbeat, `\partial` follows.
+- Note names are LilyPond's default (Dutch) names; no `\language` statement.
 
 ### 3.3 `normalized.ly`
 
@@ -119,13 +120,13 @@ A Node script (`scripts/build.mjs`):
 1. reads all `entry.yaml` files and validates them against the schema
 2. sorts entries by epoch (schema order), composer folder name, `piece`, `order`
 3. generates one LilyPond book file. For each entry it resets the optional variables, includes `normalized.ly`, emits that score, then does the same for `original.ly`. Scores are emitted before the next include, so equal variable names in different files do not collide. Metadata and prose are placed as markup.
-4. converts it with lily-on-eink (device `kobo-sage`, profile from `instrument`)
+4. converts it with lily-on-eink (device `kobo-sage`, profile `organ` for the whole book; lily-on-eink takes one profile per conversion, and its `organ` and `piano` profiles have the same staff size and margins)
 
 lily-on-eink is pinned to a release tarball as described in its README.
 
 ### 6.1 Dependency on lily-on-eink
 
-lily-on-eink was built for single pieces. The first implementation step is a test of whether it handles one book with many short scores, markup blocks, a table of contents and a profile per score. If it does not, lily-on-eink is extended (own spec, own release) and this repository pins the new version. This repository gets no workaround.
+lily-on-eink (v0.1.0, LilyPond 2.26.0) already handles `\book`, `\bookpart`, several scores and top-level markup in one file, according to its design spec. Not yet shown: a PDF outline from `\tocItem`, and reading values that Scheme code prints to the log. The first implementation step tests both. If it does not, lily-on-eink is extended (own spec, own release) and this repository pins the new version. This repository gets no workaround.
 
 ## 7. CI
 
@@ -156,8 +157,8 @@ The check scripts have unit tests with fixture entries: one valid, and one per f
 
 ## 9. Open points to verify during implementation
 
-1. lily-on-eink and books (section 6.1).
+1. PDF outline and log output with lily-on-eink (section 6.1).
 2. Whether the Kobo Sage shows the PDF outline as navigation. If not, the printed table of contents and index carry page numbers.
 3. The mechanism of the note comparison. It must preserve enharmonic spelling, which rules out comparing MIDI output; a Scheme function inside LilyPond is the candidate.
 4. Whether photos attached to issues in a private repository can be downloaded with `gh` credentials.
-5. The initial list of cadence types in the schema, proposed from the first entries.
+5. The list of cadence types starts with a general set (see the implementation plan) and is extended as entries need it.
