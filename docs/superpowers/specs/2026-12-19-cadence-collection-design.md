@@ -13,7 +13,8 @@ The collection starts with 3 or 4 entries and grows one entry at a time. Adding 
 
 In scope:
 
-- a private GitHub repository `ranacrocando/kadenzen`
+- a public GitHub repository `ranacrocando/kadenzen` with the entries, the checks, CI and the released PDF
+- a private GitHub repository `ranacrocando/kadenzen-intake` that holds only the intake issues with photos of printed editions, which may be protected by copyright
 - an entry format (metadata, normalized version, original quote, analysis)
 - an intake path from a phone photo to a merged entry
 - a build that produces one Kobo Sage PDF
@@ -105,14 +106,14 @@ The PDF carries the LilyPond sources it was built from as embedded files (sectio
 
 ## 5. Intake
 
-1. At the instrument: open a GitHub issue from the phone using an issue template with composer, piece, bars, instrument, photo(s), and an optional note. The template adds the label `cadence-intake`.
-2. At the computer: the owner asks Claude Code to process the open intake issues. The procedure is written down in the repository's `CLAUDE.md`. For each issue Claude downloads the photos, transcribes the bars, writes the three files, and opens one pull request per entry that closes the issue.
+1. At the instrument: open a GitHub issue in the private repository `kadenzen-intake` from the phone, using an issue template with composer, piece, bars, instrument, photo(s), and an optional note. The template adds the label `cadence-intake`.
+2. At the computer: the owner asks Claude Code to process the open intake issues. The procedure is written down in the repository's `CLAUDE.md`. For each issue Claude downloads the photos, transcribes the bars, writes the three files, and opens one pull request per entry in `kadenzen`. The pull request names the intake issue by number only; it contains no photo and no link to one. After the merge Claude closes the intake issue with a comment linking the pull request.
 3. Claude determines `epoch`, `original_key`, `types` and the analysis, and states them in the PR description for the owner to confirm.
 4. Where the piece is on IMSLP, the transcription is checked against that score. The PR names the edition compared and lists differences between the photo and IMSLP for the owner to decide.
 5. If a photo is unreadable or the bars cannot be identified, Claude comments on the issue saying what is missing, adds the label `needs-photo`, and skips it.
 6. CI builds a preview PDF for the PR. The owner compares it with the printed score and merges.
 
-Photos stay in issues and are never committed to the repository.
+Photos stay in the issues of the private repository. They are never committed, never attached to anything in the public repository, and downloaded only to a temporary folder outside both repositories.
 
 ## 6. Build
 
@@ -155,10 +156,11 @@ The check scripts have unit tests with fixture entries: one valid, and one per f
 
 ## 8. Repository rules
 
-- private repository under the account `ranacrocando`; all git and `gh` actions use that account
-- changes reach `main` through pull requests
-- squash merge is the only merge method: the repository settings disable merge commits and rebase merging (these settings work on private repositories on the free plan)
-- GitHub's free plan does not enforce rulesets or required checks on private repositories. Instead the repository's `CLAUDE.md` carries the rule: before merging any pull request, Claude runs `gh pr checks` and merges only if every check is green; it never merges with failed, pending or missing checks, and it merges with `--squash`.
+- two repositories under the account `ranacrocando`; all git and `gh` actions use that account
+- `kadenzen` is public. A ruleset on `main` (committed as `.github/rulesets/main.json`, modelled on lily-on-eink's) enforces: pull requests only, the `ci` check required, linear history, no force push, no deletion.
+- squash merge is the only merge method: the repository settings disable merge commits and rebase merging
+- the repository's `CLAUDE.md` also carries the rule: before merging any pull request, Claude runs `gh pr checks` and merges only if every check is green, with `--squash`
+- `kadenzen-intake` is private and holds no code: the issue form, the labels and a README
 
 ## 9. Open points to verify during implementation
 
