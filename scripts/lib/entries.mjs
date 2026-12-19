@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Ajv2020 from 'ajv/dist/2020.js';
@@ -43,7 +43,11 @@ function loadEntry(rootDir, epoch, composerSlug, slug) {
     if (!NAME_RE.test(name)) fail(`folder name "${name}" (${label}) must match [a-z0-9]+(-[a-z0-9]+)*`);
   }
 
-  const files = readdirSync(abs).sort();
+  // Only regular files count; directories and symbolic links are reported by checkEntriesTree.
+  const files = readdirSync(abs, { withFileTypes: true })
+    .filter((d) => d.isFile())
+    .map((d) => d.name)
+    .sort();
   const missing = FILES.filter((f) => !files.includes(f));
   const extra = files.filter((f) => !FILES.includes(f));
   for (const f of missing) fail(`missing file ${f}`);
@@ -105,6 +109,45 @@ function compare(a, b) {
     if (ka[i] > kb[i]) return 1;
   }
   return a.dir < b.dir ? -1 : a.dir > b.dir ? 1 : 0;
+}
+
+/**
+ * Checks the shape of everything below rootDir/entries. Only entry folders (entries/<epoch>/<composer>/<slug>/)
+ * with their files may exist there, plus entries/.gitkeep. Reported: every other file (a photo of a printed
+ * edition must never be committed), every directory below an entry folder, every symbolic link.
+ * Independent of loadEntries so that it also works when there are no entries.
+ * @param {string} rootDir
+ * @returns {string[]} messages that start with the path relative to rootDir
+ */
+export function checkEntriesTree(rootDir) {
+  const errors = [];
+  const base = join(rootDir, 'entries');
+  let top;
+  try {
+    top = lstatSync(base);
+  } catch {
+    return errors;
+  }
+  if (top.isSymbolicLink()) return ['entries: symbolic link not allowed'];
+  if (!top.isDirectory()) return ['entries: must be a directory'];
+  const LEVELS = ['epoch folder', 'composer folder', 'entry folder'];
+  const walk = (rel, level) => {
+    const names = readdirSync(join(rootDir, rel), { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1));
+    for (const d of names) {
+      const path = `${rel}/${d.name}`;
+      if (d.isSymbolicLink()) errors.push(`${path}: symbolic link not allowed below entries/`);
+      else if (d.isDirectory()) {
+        if (level < LEVELS.length) walk(path, level + 1);
+        else errors.push(`${path}: directory not allowed inside an entry folder`);
+      } else if (level === LEVELS.length) {
+        // files of an entry folder: names are checked by loadEntry
+      } else if (!(level === 0 && d.name === '.gitkeep' && d.isFile())) {
+        errors.push(`${path}: file not allowed here; below entries/ only entry folders (<epoch>/<composer>/<slug>/) and entries/.gitkeep may exist`);
+      }
+    }
+  };
+  walk('entries', 0);
+  return errors;
 }
 
 /**
