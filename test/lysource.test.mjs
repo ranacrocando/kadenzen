@@ -210,3 +210,47 @@ test('comment lines before \\version do not disturb checkSource', () => {
   const text = `${HEAD}\\version "${LILYPOND_VERSION}"\n\\language "deutsch"\nupper = { \\clef treble \\key c \\major \\time 4/4 c'1 }\nlower = { \\clef bass \\key c \\major \\time 4/4 c1 }\nfiguredBass = \\figuremode { s1 }\n`;
   assert.deepEqual(checkSource(text, 'normalized', 'c-dur').errors, []);
 });
+
+// ---- no Scheme in entry files ----
+
+const musicWith = (snippet) =>
+  checkSource(normalized.replace(/^(upper = \{ \\clef treble \\key c \\major \\time 4\/4)/m, `$1 ${snippet}`), 'normalized', 'es-dur');
+
+const FORBIDDEN_SCHEME = {
+  '#(': '#(display 1)',
+  '$(': '$(display 1)',
+  '#{': '#{ c\'4 #}',
+  '$ and a letter': '$foo',
+  '# and a letter': '#UP',
+  '# and a backtick': '#`(a ,b)',
+  '##(': '##(foo)',
+  '##x': '##x',
+};
+for (const [name, snippet] of Object.entries(FORBIDDEN_SCHEME)) {
+  test(`Scheme form ${name} is an error that names the line`, () => {
+    const r = musicWith(snippet);
+    const line = normalized.split('\n').findIndex((l) => l.startsWith('upper =')) + 1;
+    assert.ok(r.errors.some((e) => new RegExp(`^line ${line}: Scheme`).test(e)), JSON.stringify(r.errors));
+  });
+}
+
+for (const snippet of ["\\override Stem.color = #'red", '\\set Staff.x = ##t', '\\set Staff.x = ##f', '\\tweak x #"s"', '\\tweak font-size #-2', '\\tweak font-size #+1', '\\tweak x #3', '\\tweak x #0.5']) {
+  test(`allowed form ${snippet}`, () => {
+    assert.ok(!musicWith(snippet).errors.some((e) => /Scheme/.test(e)), snippet);
+  });
+}
+
+test('Scheme in a comment or a string is not an error', () => {
+  assert.ok(!musicWith('% #(foo)\n').errors.some((e) => /Scheme/.test(e)));
+  assert.ok(!musicWith('%{ #(foo) %}').errors.some((e) => /Scheme/.test(e)));
+  assert.ok(!musicWith('c\'1^"#(foo) $x #{"').errors.some((e) => /Scheme/.test(e)));
+});
+
+test('redefining a comparison helper with Scheme after \\time fails checkSource', () => {
+  const text = normalized.replace(
+    /^(upper = \{ \\clef treble \\key c \\major \\time 4\/4)/m,
+    "$1 #(module-define! (current-module) 'kdz:walk (lambda args #t))",
+  );
+  const r = checkSource(text, 'normalized', 'es-dur');
+  assert.ok(r.errors.some((e) => /Scheme/.test(e)), JSON.stringify(r.errors));
+});

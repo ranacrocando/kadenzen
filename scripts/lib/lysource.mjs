@@ -12,6 +12,63 @@ function stripComments(text) {
   return text.replace(/%\{[\s\S]*?%\}/g, (m) => m.replace(/[^\n]/g, ' ')).replace(/%[^\n]*/g, '');
 }
 
+/** Same length as src, line breaks kept; everything between the quotes of a string becomes a blank. */
+function maskStrings(src) {
+  let out = '';
+  let inString = false;
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (inString) {
+      if (c === '\\' && i + 1 < src.length) {
+        out += ' ' + (src[i + 1] === '\n' ? '\n' : ' ');
+        i++;
+      } else if (c === '"') {
+        inString = false;
+        out += c;
+      } else out += c === '\n' ? c : ' ';
+    } else {
+      if (c === '"') inString = true;
+      out += c;
+    }
+  }
+  return out;
+}
+
+/**
+ * Entry files hold music only: no Scheme and no LilyPond-in-Scheme, because Scheme could redefine
+ * the helpers of the comparison. Looks outside strings and comments. Allowed: #'symbol, ##t, ##f,
+ * #"string" and # in front of a digit or sign. Every other # and every $ is an error.
+ */
+function checkNoScheme(src) {
+  const masked = maskStrings(src);
+  const errors = [];
+  let line = 1;
+  for (let i = 0; i < masked.length; i++) {
+    const c = masked[i];
+    if (c === '\n') line++;
+    else if (c === '$') {
+      errors.push(`line ${line}: Scheme is not allowed in an entry file ("${masked.slice(i, i + 2).trimEnd()}")`);
+    } else if (c === '#') {
+      const next = masked[i + 1] ?? '';
+      if (next === '#') {
+        const word = /^[tf](?![A-Za-z0-9_-])/.exec(masked.slice(i + 2));
+        if (word) i += 2;
+        else {
+          errors.push(`line ${line}: Scheme is not allowed in an entry file ("${masked.slice(i, i + 3).trimEnd()}")`);
+          i++;
+        }
+      } else if (next === "'" || next === '"') {
+        i++;
+      } else if (/[0-9+-]/.test(next)) {
+        // a number
+      } else {
+        errors.push(`line ${line}: Scheme is not allowed in an entry file ("${masked.slice(i, i + 2).trimEnd()}")`);
+      }
+    }
+  }
+  return errors;
+}
+
 function count(re, s) {
   return (s.match(re) ?? []).length;
 }
@@ -101,6 +158,8 @@ export function checkSource(text, kind, originalKey) {
   if (count(/\\language(?![a-zA-Z])/g, src) > 1) {
     errors.push('There must be no other \\language statement.');
   }
+
+  errors.push(...checkNoScheme(src));
 
   for (const word of FORBIDDEN) {
     if (new RegExp(`\\\\${word}(?![a-zA-Z])`).test(src)) {
